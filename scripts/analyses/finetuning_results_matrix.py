@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import csv
 import io
+import statistics
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -73,6 +74,8 @@ class Row:
     decision: str
     note: str
     source: str
+    sd: str = ""
+    positive: str = ""
     model_version: str = MODEL_VERSION
 
     @property
@@ -421,13 +424,77 @@ def _ladder_rows() -> list[Row]:
     ]
 
 
+ROW_LADDER_BUDGETS = (2_000, 5_000, 10_000)
+
+
+def _row_ladder_rows() -> list[Row]:
+    """The #674 training-row ladder on `uslapseagent`, computed from the runs ledger."""
+    pairs: dict[int, dict[int, dict[str, float]]] = {budget: {} for budget in ROW_LADDER_BUDGETS}
+    with LEDGER_PATH.open(newline="", encoding="utf-8") as handle:
+        for record in csv.DictReader(handle):
+            if record["dataset"] != "uslapseagent" or record["arm"] not in ("A_raw", "B_ft30"):
+                continue
+            if not record.get("train_rows") or not record.get("seed") or not record.get("roc_auc"):
+                continue
+            budget = int(float(record["train_rows"]))
+            seed = int(float(record["seed"]))
+            if budget not in pairs or not 55 <= seed <= 82:
+                continue
+            pairs[budget].setdefault(seed, {})[record["arm"]] = float(record["roc_auc"])
+
+    rows: list[Row] = []
+    for budget in ROW_LADDER_BUDGETS:
+        differences = [
+            slot["B_ft30"] - slot["A_raw"]
+            for slot in pairs[budget].values()
+            if "A_raw" in slot and "B_ft30" in slot
+        ]
+        mean = statistics.fmean(differences)
+        sd = statistics.stdev(differences)
+        positive = sum(difference > 0 for difference in differences)
+        reading = {2_000: "no gain", 5_000: "gain arrives", 10_000: "gain; plateau"}[budget]
+        rows.append(
+            Row(
+                block="row-ladder",
+                task="Lapse",
+                target="`surrender` (binary)",
+                dataset="`uslapseagent`",
+                unit="policy",
+                eligible_rows="29,317",
+                train_rows=_thousands(budget),
+                holdout="1,000 test rows",
+                splits="one stratified holdout per seed",
+                seeds=f"{len(differences)} (55–82)",
+                seed_count=len(differences),
+                arms="raw, 30 epochs",
+                epochs="0, 30",
+                metric="ROC AUC (Brier veto)",
+                estimate=f"{mean:+.4f}",
+                ci_low="",
+                ci_high="",
+                decision=reading,
+                note="",
+                sd=f"{sd:.4f}",
+                positive=f"{positive}/{len(differences)}",
+                source="#674; ledger `20261121T*` launch records",
+            )
+        )
+    return rows
+
+
 def rows() -> list[Row]:
     summary = fair_test.build_summary(
         FAIR_IDS,
         row_scale_french=ROW_SCALE_SEVERITY,
         row_scale_frequency=ROW_SCALE_FREQUENCY,
     )
-    return _lapse_rows() + _fair_rows(summary) + _row_scale_rows(summary) + _ladder_rows()
+    return (
+        _lapse_rows()
+        + _fair_rows(summary)
+        + _row_ladder_rows()
+        + _row_scale_rows(summary)
+        + _ladder_rows()
+    )
 
 
 def _table(headers: list[str], body: list[list[str]]) -> str:
@@ -470,10 +537,21 @@ def _target_table(items: list[Row]) -> str:
     )
 
 
+def _row_ladder_table(items: list[Row]) -> str:
+    return _table(
+        ["Rows", "Gap `ft30 − raw`", "SD", "Seeds positive", "Reading"],
+        [
+            [row.train_rows, row.estimate, row.sd, row.positive, row.decision]
+            for row in items
+        ],
+    )
+
+
 def block() -> str:
     """The generated block that sits inside the document."""
     everything = rows()
     targets = [row for row in everything if row.block == "targets"]
+    row_ladder = [row for row in everything if row.block == "row-ladder"]
     row_scale = [row for row in everything if row.block == "row-scale"]
     ladder = [row for row in everything if row.block == "ladder"]
     return "\n".join(
@@ -488,7 +566,11 @@ def block() -> str:
             "",
             _target_table(ladder),
             "",
-            "### Table 3 — row-scaling robustness arms (#572)",
+            "### Table 3 — training-row ladder, `uslapseagent` (#674)",
+            "",
+            _row_ladder_table(row_ladder),
+            "",
+            "### Table 4 — row-scaling robustness arms (#572)",
             "",
             _target_table(row_scale),
             "",
@@ -517,6 +599,8 @@ CSV_COLUMNS = [
     "ci_high",
     "decision",
     "note",
+    "sd",
+    "positive",
     "source",
     "model_version",
 ]
