@@ -96,6 +96,10 @@ lapse classification only; frequency and severity have two-point scaling, not a 
 - **The row ladder is lapse classification only.** #674 moved training rows on `uslapseagent`
   (2,000 / 5,000 / 10,000); frequency has a two-point 10,000 / 40,000 scaling and severity a
   10,000 / 21,177 one (#572). The row axis is otherwise unmeasured.
+- **Lapse's column is AUC; the pre-registered primary is log loss.** The matrix reports ROC AUC
+  with a Brier veto because that is the measure the Phase 2 tables carry. The paired log-loss
+  estimand is in the Phase 2 outcome: the anchor improves 2.31 %, `eudirectlapse` is
+  indistinguishable, and the Spanish records carry no log loss.
 - **Spanish frequency is underpowered by design.** Its MDE (4.69%) is above its own 4% floor, so a
   true 4% effect would be missed roughly half the time. The frequency Go rides on the French target
   under the registered pooled rule.
