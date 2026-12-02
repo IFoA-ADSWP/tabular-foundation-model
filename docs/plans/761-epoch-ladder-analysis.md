@@ -1,5 +1,7 @@
 # #761 — a reusable epoch-ladder analysis, proved on the #672 verdicts
 
+**Status:** current — plan, 2026-12-02. **Ticket:** #761 (under the frequency-ladder spec #760).
+
 ## What this changes
 
 Adds one public analysis path for an epoch ladder: `scripts/analyses/epoch_ladder.py`.
