@@ -1,0 +1,20 @@
+dataset,file,task,target,kind,rows,columns,target_summary,missing_cells,duplicate_rows,constant_columns,source,licence,verdict_owner
+EU Direct Lapse,eudirectlapse.csv,Lapse,lapse,binary,23060,19,"12.8% positive (n=23,060)",0,0,,CASdatasets (CRAN),"GPL (>= 2), package-level",frontier §14.10; D5
+COIL 2000 (NL),coil2000.csv,Lapse,CARAVAN,binary,9822,86,"6.0% positive (n=9,822)",0,1442,,OpenML 298,per OpenML; not verified here,frontier §14
+US Lapse Agent,uslapseagent.csv,Lapse,surrender,binary,29317,11,"37.9% positive (n=29,317)",0,4,,"in-tree, undocumented",unverified,frontier §14.11; Phase 2 anchor
+Spanish Motor Lapse,spanish_motor_lapse.csv,Lapse,LapseB,binary,53502,23,"35.4% positive (n=53,502)",0,3,,colleague upload,unverified (#737),frontier §14.10
+Aus. Vehicle (AU),ausprivauto0405.csv,Claim occurrence,ClaimOcc,binary,67856,7,"6.8% positive (n=67,856)",0,1232,,CASdatasets mirror,"GPL (>= 2), package-level",frontier §14
+freMTPL2 Binary (FR),freMTPL2freq_binary.csv,Claim occurrence,ClaimIndicator,binary,50000,11,"5.0% positive (n=50,000)",0,388,,derived from freMTPL2freq,inherits freMTPL2freq,frontier §14
+Norauto (FR),norauto.csv,Claim occurrence,NbClaim > 0,binary,183999,6,"4.6% positive (n=183,999)",0,148555,,"in-tree, undocumented",unverified,frontier §19
+beMTPL97 (BE),bemtl97.csv,Claim occurrence,claim,binary,163212,13,"11.2% positive (n=163,212)",0,12919,,"in-tree, undocumented",unverified,frontier §20
+beMTPL16 (BE),bemtl16.csv,Claim occurrence,number_of_liability_claims > 0,binary,58723,13,"36.0% positive (n=58,723)",0,0,,"in-tree, undocumented",unverified,frontier §21
+freMTPL2 Frequency (FR),freMTPL2freq.csv,Frequency,ClaimNb,count,678013,12,"mean 0.0532, 95% zero",0,0,,CASdatasets (CRAN),"GPL (>= 2), package-level",frontier §14.8; fair test
+Spanish Motor Frequency,spanish_motor_freq.csv,Frequency,N_claims_year,count,53502,21,"mean 0.209, 89% zero",0,3,,colleague upload,unverified (#737),fair test
+freMTPL2 Severity (FR),freMTPL2sev.csv,Severity,ClaimAmount (per claim),continuous,26444,2,median 1.17e+03 (IQR 686-1.21e+03),0,235,,CASdatasets (CRAN),"GPL (>= 2), package-level",fair test
+Spanish Motor Severity,spanish_motor_severity.csv,Severity,Cost_claims_year (claiming policies),continuous,5950,21,median 5.7 (IQR 4.6-6.78),0,0,,colleague upload,unverified (#737),fair test
+Aus. Vehicle (AU),ausprivauto0405.csv,Regression,VehValue,continuous,67856,7,median 1.5 (IQR 1.01-2.15),0,1232,,CASdatasets mirror,"GPL (>= 2), package-level",frontier regression
+COIL 2000 (NL),coil2000.csv,Regression,MINKGEM,continuous,9822,86,median 4 (IQR 3-4),0,1442,,OpenML 298,per OpenML; not verified here,frontier regression
+freMTPL2 Binary (FR),freMTPL2freq_binary.csv,Regression,Density,continuous,50000,11,median 391 (IQR 91-1.7e+03),0,388,,derived from freMTPL2freq,inherits freMTPL2freq,frontier regression
+EU Direct Lapse,eudirectlapse.csv,Regression,prem_pure,continuous,23060,19,median 301 (IQR 227-424),0,0,,CASdatasets (CRAN),"GPL (>= 2), package-level",regression benchmark
+beMTPL97 (BE),bemtl97.csv,Regression,log1p(amount),continuous,163212,13,median 0 (IQR 0-0); 89% zero,0,12919,,"in-tree, undocumented",unverified,frontier §22
+Aus. Auto BI (AU),ausautoBI8999.csv,Regression,AggClaim,continuous,22036,12,median 9.54 (IQR 8.75-10.5),63151,2,,"in-tree, undocumented",unverified,frontier regression
