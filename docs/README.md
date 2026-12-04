@@ -130,6 +130,7 @@ The report-level index is `docs/REPORT_REGISTRY.md` and is deliberately not rest
 | `experiments/tabarena/tabarena_insurance_benchmark_direction.md` | Technical | Scripts/v3 | What we learned from TabArena; direction for our insurance benchmark |
 | `experiments/tabarena/cpu_model_feasibility.md` | Engineer | Scripts/v3 | Which TabArena method families are usable with no GPU |
 | `shared/levers_assessment.md` | Technical | Scripts/v3 | Scoping: fine-tuning, HPO, ensembling (no new runs, 2026-08-04) |
+| `shared/autofit_usage.md` | Technical | Both | When to use the Autofit plugin, and what it must not be used for |
 | `experiments/frontier-benchmark/class_imbalance_analysis_summary.md` | Technical | Notebook | Imbalance effects; null result confirmed by master §11 |
 
 ## Design specs (proposed → implemented trail)
