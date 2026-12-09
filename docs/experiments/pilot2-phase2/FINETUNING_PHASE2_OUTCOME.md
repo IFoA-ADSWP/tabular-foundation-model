@@ -1,7 +1,8 @@
 # Fine-tuning TabPFN on insurance data — the Phase 2 outcome
 
-> **Status:** current as of 2026-11-08. This is the closing statement of Phase 2. The pre-result narrative
-> — how the programme arrived here — remains in `FINETUNING_STATUS_BRIEF.md`, kept as history.
+> **Status:** current as of 2026-11-08; the primary estimand was added 2026-11-29 (#769). This is the
+> closing statement of Phase 2. The pre-result narrative — how the programme arrived here — remains in
+> `FINETUNING_STATUS_BRIEF.md`, kept as history.
 
 ## 1. The answer
 
@@ -43,6 +44,11 @@ estimand is not a null* below). Regenerate with
 
 What this says: adapting the weights helps on one dataset, by an amount you would not notice in a
 deployment decision. What it does not say: that it helps on these datasets generally.
+
+On the **pre-registered primary** — the paired difference in log loss — the anchor improves by
+**0.0058 (2.31 %, 28/28 seeds better)**, `eudirectlapse` is indistinguishable from zero, and the
+Spanish records carry no log loss. The table is in §4; the AUC above and the log loss agree on the
+anchor and on `eudirectlapse`.
 
 ## 2. Should you care?
 
@@ -142,6 +148,20 @@ transfer, so there is no result in either direction.
 as its primary estimand; this report carries no log-loss figure, because none was computed for Phase 2. The
 claim was tested on ROC AUC with a Brier veto, which is what the tables above report. The absence is a gap in
 the reporting, not evidence that the effect is absent on that measure.
+
+> **2026-11-29 (#769).** The primary is now reported where the committed metrics carry it. The anchor
+> improves by **0.0058 log loss (2.31 %, 28/28 seeds better)**; `eudirectlapse` is **indistinguishable from
+> zero**; `spanish_motor_lapse` carries no `log_loss` in its records, so that cell stays a stated gap. Positive
+> Δ is worse for a loss, the opposite sign to the AUC table.
+>
+> | Cell | n | raw log loss | ft30 log loss | Δ (ft30 − raw) | 95 % CI | relative | seeds worse |
+> | --- | ---: | ---: | ---: | ---: | --- | ---: | ---: |
+> | `uslapseagent` | 28 | 0.252085 | 0.246271 | **−0.005815** | [−0.007123, −0.004507] | −2.307 % | 0/28 |
+> | `eudirectlapse` | 238 | 0.373860 | 0.373858 | −0.000002 | [−0.000225, +0.000221] | −0.001 % | 113/238 |
+> | `spanish_motor_lapse` | — | — | — | — | — | — | — |
+>
+> The table is generated from the committed metrics by `scripts/analyses/phase2_log_loss.py`; no refit and no
+> new run. The Spanish row is **not carried**, not a null.
 
 ## 5. What would change our mind
 

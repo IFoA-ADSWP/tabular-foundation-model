@@ -15,6 +15,7 @@ and the [epoch ladder result](experiments/pilot2-phase2/EPOCH_LADDER_RESULT.md).
 | --- | --- |
 | **The outcome** — did fine-tuning help, and by how much? | [FINETUNING_PHASE2_OUTCOME.md](experiments/pilot2-phase2/FINETUNING_PHASE2_OUTCOME.md) — the canonical statement of what Phase 2 found |
 | **What the paper reports** — what was run, on what, and what each target decided | [FINETUNING_RESULTS_MATRIX.md](shared/FINETUNING_RESULTS_MATRIX.md) — the paper-facing matrix of targets, seeds, rows, arms and verdicts |
+| **Which data, and what is wrong with it?** | [DATASET_REVIEW.md](shared/DATASET_REVIEW.md) — every dataset by task, its target, provenance, licence and quality flags |
 | **To see the pictures** — what a finding looks like | [figures/README.md](figures/README.md) — every committed figure with the claim it carries, its evidence and the command that regenerates it |
 | **To check a number** — where does this figure come from? | [EVIDENCE_MAP.md](EVIDENCE_MAP.md) — which tree holds what, and what a citation must have |
 | **To run the code** — which environment, which command? | [RUNNING.md](RUNNING.md) — the four routes, what each writes, and the two environments |
