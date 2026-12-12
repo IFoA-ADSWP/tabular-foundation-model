@@ -4,7 +4,7 @@ One file per task: `docs/plans/<task>.md`. Write it **before** non-trivial work,
 change. A plan outranks a fresh ticket — check this directory before speccing or building, because the ticket
 you are about to write may already be covered.
 
-**This index is the only map.** Of the 108 plans, 104 are linked from no other document; a handful are
+**This index is the only map.** Of the 109 plans, 105 are linked from no other document; a handful are
 mentioned elsewhere.
 
 Each row carries the plan's own first heading, so the index cannot drift from the file it points at. The
@@ -23,6 +23,7 @@ Newest first, by ticket number where the filename carries one.
 
 | Plan | What it settles |
 | --- | --- |
+| [`761-epoch-ladder-analysis.md`](761-epoch-ladder-analysis.md) | a reusable epoch-ladder analysis, proved on the #672 verdicts (#761) |
 | [`746-front-doors.md`](746-front-doors.md) | the fine-tuning front doors state what is current (#746) |
 | [`insurance-data-scarcity.md`](insurance-data-scarcity.md) | a scoping note on where insurance data is scarce (#716 follow-on) |
 | [`708-checks.md`](708-checks.md) | the three mechanical checks: version, chunk pacing, affordance (#708) |
