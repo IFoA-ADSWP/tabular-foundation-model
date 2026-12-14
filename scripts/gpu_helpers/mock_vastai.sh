@@ -210,15 +210,22 @@ JSON
       # withhold them, and to produce them only AFTER the reboot (the tail of a real box's log is
       # chunk lines with the markers long gone).
       marker_mode="${MOCK_EMIT_MARKERS:-0}"
+      if [ "${MOCK_MID_EMIT:-0}" = "1" ]; then
+          marker_mode=1
+      fi
       if [ "${MOCK_MARKERS_AFTER_REBOOT:-0}" = "1" ]; then
           [ "$reboots" -ge 1 ] && marker_mode=1
       fi
       if [ "$marker_mode" = "1" ]; then
-          # A boot marker with a strictly increasing stamp, so the driver can tell this boot's
-          # PARTIAL from a previous boot's that is still in the accumulated log.
-          calls=$(cat "$MOCK_STATE_DIR/check_calls" 2>/dev/null || echo 0)
-          printf '%s\n' "$(( calls + 1 ))" > "$MOCK_STATE_DIR/check_calls"
-          echo "########## REEMIT CHECK $(( $(date -u +%s) + calls )) ${MOCK_RUN_STAMP:-mock} ##########"
+          # A boot marker advances on REBOOT only: frozen across reads within a boot so an idle
+          # box looks idle to the content-cksum probe, and newer after a restart so the driver
+          # can tell this boot's PARTIAL from a previous boot's in the accumulated log.
+          base=$(cat "$MOCK_STATE_DIR/check_base" 2>/dev/null || echo "")
+          if [ -z "$base" ]; then
+              base="${MOCK_REEMIT_BASE:-$(date -u +%s)}"
+              printf '%s\n' "$base" > "$MOCK_STATE_DIR/check_base"
+          fi
+          echo "########## REEMIT CHECK $(( base + reboots )) ${MOCK_RUN_STAMP:-mock} ##########"
           marker_count=0
           for marker_tree in "$TREE"/*/; do
               [ -d "$marker_tree" ] || continue
@@ -238,24 +245,41 @@ JSON
           # The shape of an old box (or a partly-sealed one) taking the normal path after a restart.
           echo "--- installing deps (stub pins) ---"
       fi
+      if [ "${MOCK_MID_EMIT:-0}" = "1" ]; then
+          # A re-emit already in progress: the window advances on every read, so the driver's
+          # content probe sees a live emission and joins instead of rebooting.
+          ticks=$(cat "$MOCK_STATE_DIR/emit_ticks" 2>/dev/null || echo 0)
+          ticks=$(( ticks + 1 ))
+          printf '%s\n' "$ticks" > "$MOCK_STATE_DIR/emit_ticks"
+          echo "########## REEMIT PASS $ticks: still emitting chunks ##########"
+      fi
       if [ -f "$EMITTER" ] && [ "${MOCK_NO_PAYLOAD:-0}" = "1" ]; then
           # A launch whose fits failed emitted nothing: the log carries no payload at all.
           :
       elif [ -f "$EMITTER" ]; then
-          if [ "${MOCK_PER_TARGET:-0}" = "1" ]; then
-              # The primary fair test emits ONE payload per target, chunked (#564). Mirror the
-              # real bootstrap: one emit per subdirectory, each naming its own payload, so a
-              # launcher that merges chunks by payload id is tested rather than assumed.
-              for target_tree in "$TREE"/*/; do
-                  [ -d "$target_tree" ] || continue
-                  PAYLOAD_ID="$(basename "$target_tree")" \
-                      TFM_CHUNK_LINES="${TFM_CHUNK_LINES:-1500}" \
-                      TFM_CHUNK_PAUSE="${TFM_CHUNK_PAUSE:-20}" \
-                      bash "$EMITTER" "$target_tree"
-              done
-          else
-              bash "$EMITTER" "$TREE"
+          # The container log is not regenerated on every read: snapshot this boot's emission
+          # once so an idle box's window is byte-identical across polls (the gzip header carries
+          # the current second, which would otherwise look like an advancing transfer).
+          EMIT_CACHE="$MOCK_STATE_DIR/emission_${reboots}.log"
+          if [ ! -s "$EMIT_CACHE" ]; then
+              {
+                  if [ "${MOCK_PER_TARGET:-0}" = "1" ]; then
+                      # The primary fair test emits ONE payload per target, chunked (#564). Mirror the
+                      # real bootstrap: one emit per subdirectory, each naming its own payload, so a
+                      # launcher that merges chunks by payload id is tested rather than assumed.
+                      for target_tree in "$TREE"/*/; do
+                          [ -d "$target_tree" ] || continue
+                          PAYLOAD_ID="$(basename "$target_tree")" \
+                              TFM_CHUNK_LINES="${TFM_CHUNK_LINES:-1500}" \
+                              TFM_CHUNK_PAUSE="${TFM_CHUNK_PAUSE:-20}" \
+                              bash "$EMITTER" "$target_tree"
+                      done
+                  else
+                      bash "$EMITTER" "$TREE"
+                  fi
+              } > "$EMIT_CACHE"
           fi
+          cat "$EMIT_CACHE"
       else
           echo "[mock] WARNING: emitter not found at '$EMITTER' -- emitting an empty payload" >&2
           echo "__ARTIFACTS_INFO__ bytes=0 sha256=- lines=0 files=0"
