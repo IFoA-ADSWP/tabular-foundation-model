@@ -4,7 +4,7 @@ One file per task: `docs/plans/<task>.md`. Write it **before** non-trivial work,
 change. A plan outranks a fresh ticket — check this directory before speccing or building, because the ticket
 you are about to write may already be covered.
 
-**This index is the only map.** Of the 110 plans, 106 are linked from no other document; a handful are
+**This index is the only map.** Of the 111 plans, 107 are linked from no other document; a handful are
 mentioned elsewhere.
 
 Each row carries the plan's own first heading, so the index cannot drift from the file it points at. The
@@ -120,10 +120,11 @@ Newest first, by ticket number where the filename carries one.
 | [`docs-experiment-first.md`](docs-experiment-first.md) | group the documentation by experiment (#595) |
 | [`772-dataset-review.md`](772-dataset-review.md) | the cross-campaign dataset review, generated and checked (#772) |
 
-## Proposed — 12 plans
+## Proposed — 13 plans
 
 | Plan | What it settles |
 | --- | --- |
+| [`tfm-structural-extrapolation.md`](tfm-structural-extrapolation.md) | a scoping note and draft spec on structural extrapolation in loss reserving |
 | [`679-launch-citation.md`](679-launch-citation.md) | the citation gate accepts a committed launch tree (#679) |
 | [`chunk-transport-under-stalls.md`](chunk-transport-under-stalls.md) | the chunked transport under a stalling poll (#566) |
 | [`fairtest-capture-transport.md`](fairtest-capture-transport.md) | the fair test ships its captures (#564) |
