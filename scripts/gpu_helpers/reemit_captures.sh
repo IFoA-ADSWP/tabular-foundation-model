@@ -18,6 +18,13 @@
 # marker). The declaration and the EMIT markers sit at the HEAD of a payload of ~150k log lines, so
 # a late poller never sees them -- the chunk lines and the end marker are what survives.
 #
+# JOIN BEFORE REBOOT (#703). A reboot re-runs the onstart and starts the re-emit from chunk 1, so
+# restarting a box that is ALREADY mid-emit replays every chunk already held (~53 min and $0.37 on
+# 2026-11-21). When the tail carries this launch's EMIT/`__ARTIFACTS_INFO__` marker and a
+# `REEMIT: N sealed` line -- the only place N is learnable -- AND the window is still advancing
+# (two probes with different content), the driver merges and verifies without rebooting. An idle
+# box, or one whose tail lacks the marker, still reboots exactly as before.
+#
 # A LIMIT WORTH KNOWING. Only a box whose ONSTART already contains section 2b can be recovered.
 # The onstart payload is frozen into the instance at create, so the box that motivated this ticket
 # cannot use it; a reboot of such a box starts a full paid launch, which this script detects and
@@ -39,6 +46,7 @@ POLL_MINUTES=""
 POLL_TAIL="${POLL_TAIL:-8000}"
 # A knob so a mock-driven test does not pay ten seconds per poll; real runs use the launcher's 10 s.
 POLL_SECONDS="${REEMIT_POLL_SECONDS:-10}"
+PROBE_SECONDS="${REEMIT_PROBE_SECONDS:-$POLL_SECONDS}"
 KEEP=0
 KEEP_FITTING=0
 ASSUME_YES=0
@@ -235,14 +243,56 @@ echo "    the tail carries payload evidence -- there is something to resend"
 box_check_ts() {
     sed -n 's/^########## REEMIT CHECK \([0-9][0-9]*\).*/\1/p' "$1" 2>/dev/null | tail -1
 }
+# Only the newest boot's text: the container log accumulates across restarts.
+latest_boot_text() {
+    awk '/^########## REEMIT CHECK /{buf=""} {buf=buf $0 "\n"} END{printf "%s", buf}' "$1" 2>/dev/null
+}
+# Content, not length or the last line: a fixed-size tail scrolls chunks through it without either
+# changing, so only a content checksum distinguishes an advancing emission from an idle box.
+window_cksum() {
+    cksum < "$1" 2>/dev/null | awk '{print $1 ":" $2}'
+}
+# Print N when this boot's tail carries both a REEMIT: N sealed line and an EMIT/INFO marker.
+joinable_sealed() {
+    local block sealed
+    block="$(latest_boot_text "$1")"
+    sealed="$(printf '%s\n' "$block" | sed -n 's/^########## REEMIT: \([0-9][0-9]*\) sealed.*/\1/p' | tail -1)"
+    [ -n "$sealed" ] || return 1
+    printf '%s\n' "$block" | grep -aqE '^########## EMIT |^__ARTIFACTS_INFO__' || return 1
+    printf '%s\n' "$sealed"
+}
 PRE_CHECK="$(box_check_ts "$PRE")"
 
-# ---- 2. Reboot: re-runs the launch's onstart, which takes the re-emit path on this disk ----
-echo "=== 2/4 rebooting $INSTANCE (the onstart re-runs; nothing is fitted) ==="
-if ! vastai reboot instance "$INSTANCE"; then
-    echo "FATAL: the reboot was refused. The instance is untouched and still holds the captures;" >&2
-    echo "       retry, or read its log: vastai logs $INSTANCE --tail $POLL_TAIL" >&2
-    exit 1
+# ---- 1b. Is an emission for this payload already on the wire? ----
+JOINED=0
+JOIN_SEALED=""
+if JOIN_SEALED="$(joinable_sealed "$PRE")" && [ -n "$JOIN_SEALED" ]; then
+    PROBE1="$TMP_DIR/join-probe1.log"
+    PROBE2="$TMP_DIR/join-probe2.log"
+    if poll_logs "$PROBE1" "$TMP_DIR/join1.err"; then
+        sleep "$PROBE_SECONDS"
+        if poll_logs "$PROBE2" "$TMP_DIR/join2.err"; then
+            H1="$(window_cksum "$PROBE1")"
+            H2="$(window_cksum "$PROBE2")"
+            if [ -n "$H1" ] && [ "$H1" != "$H2" ]; then
+                JOINED=1
+            fi
+        fi
+    fi
+fi
+
+if [ "$JOINED" -eq 1 ]; then
+    # ---- 2. Join: merge and verify the emission already in progress; do not rewind to chunk 1 ----
+    EXPECTED="$JOIN_SEALED"
+    echo "=== 2/4 joining the emission already in progress (${EXPECTED} sealed; not rebooting) ==="
+else
+    # ---- 2. Reboot: re-runs the launch's onstart, which takes the re-emit path on this disk ----
+    echo "=== 2/4 rebooting $INSTANCE (the onstart re-runs; nothing is fitted) ==="
+    if ! vastai reboot instance "$INSTANCE"; then
+        echo "FATAL: the reboot was refused. The instance is untouched and still holds the captures;" >&2
+        echo "       retry, or read its log: vastai logs $INSTANCE --tail $POLL_TAIL" >&2
+        exit 1
+    fi
 fi
 
 # ---- 3. Poll: merge chunks, and verify until the payload is complete ----
@@ -268,15 +318,16 @@ while [ "$(date -u +%s)" -lt "$DEADLINE" ]; do
             EMPTY_STREAK=0
 
             # Only text from THIS boot counts. The log accumulates, so a stale PARTIAL or
-            # dependency-install line would otherwise stop a recovery that is going fine.
+            # dependency-install line would otherwise stop a recovery that is going fine. A joined
+            # emission keeps the pre-flight boot marker (no reboot), so it is this boot too.
             NOW_CHECK="$(box_check_ts "$WINDOW")"
             THIS_BOOT=0
             if [ -n "$NOW_CHECK" ] && { [ -z "$PRE_CHECK" ] || [ "$NOW_CHECK" -gt "$PRE_CHECK" ]; }; then
                 THIS_BOOT=1
             fi
             CURRENT=""
-            if [ "$THIS_BOOT" -eq 1 ]; then
-                CURRENT="$(awk '/^########## REEMIT CHECK /{buf=""} {buf=buf $0 "\n"} END{printf "%s", buf}' "$WINDOW")"
+            if [ "$THIS_BOOT" -eq 1 ] || [ "$JOINED" -eq 1 ]; then
+                CURRENT="$(latest_boot_text "$WINDOW")"
             fi
             case "$CURRENT" in
                 *"########## PARTIAL:"*)
