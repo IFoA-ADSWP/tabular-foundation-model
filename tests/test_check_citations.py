@@ -14,6 +14,8 @@ import shutil
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = REPO_ROOT / "scripts" / "check_citations.py"
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
@@ -523,11 +525,12 @@ def test_a_v6_capture_with_harness_identity_passes(tmp_path):
     assert run(make_v6_repo(tmp_path)) == 0
 
 
-def test_a_v6_capture_without_harness_identity_fails(tmp_path):
+@pytest.mark.parametrize("field", ["harness_version", "harness_commit"])
+def test_a_v6_capture_without_harness_identity_fails(tmp_path, field):
     root = make_v6_repo(tmp_path)
     manifest_path = root / "results" / RUN / "capture.json"
     manifest = json.loads(manifest_path.read_text())
-    del manifest["harness_version"]
+    del manifest[field]
     manifest_path.write_text(json.dumps(manifest))
 
     assert run(root) == 1

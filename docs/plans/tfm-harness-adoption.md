@@ -6,11 +6,13 @@
 
 Extract the evidence kernel (`provenance`, `run_capture`, `capture_reader`, `metrics`,
 `rescore`, `model_version`) into the private MIT repository
-[`IFoA-ADSWP/tfm-harness`](https://github.com/IFoA-ADSWP/tfm-harness) at tag `v0.1.0`
+[`IFoA-ADSWP/tfm-harness`](https://github.com/IFoA-ADSWP/tfm-harness) at tag `v0.1.1`
 (source commit `b61dce21564d6999035475ac12b10dccd1bd7c09`), and make this repository its
 first live consumer:
 
-- pin `tfm-harness @ v0.1.0` in `requirements.txt` and `scripts/bootstrap_dev.sh`
+- pin `tfm-harness @ v0.1.1` in `requirements.txt` and `scripts/bootstrap_dev.sh`
+  (`requirements.lock` keeps the public dependency set; the private git package is installed
+  separately above the lock at the same pinned tag)
   (CI uses a read-only PAT secret `TFM_HARNESS_TOKEN`; local work may set
   `TFM_HARNESS_PATH` to a checkout);
 - replace the six local modules with thin re-export shims at the old `src/` paths, so

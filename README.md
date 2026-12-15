@@ -23,7 +23,7 @@ TFM_HARNESS_TOKEN=... ./scripts/bootstrap_dev.sh  # or TFM_HARNESS_PATH=../tfm-h
 ```
 
 The bootstrap also installs the pinned shared evidence kernel
-[`IFoA-ADSWP/tfm-harness`](https://github.com/IFoA-ADSWP/tfm-harness) at tag `v0.1.0` (private;
+[`IFoA-ADSWP/tfm-harness`](https://github.com/IFoA-ADSWP/tfm-harness) at tag `v0.1.1` (private;
 CI uses the read-only `TFM_HARNESS_TOKEN` secret). The `src/` modules for provenance, capture,
 rescore, metrics and model version are compatibility shims over that package; new records carry
 `provenance.harness`, and new method-axis captures are schema v6 with `harness_version` and

@@ -74,8 +74,6 @@ jobs:
         run: pip install -r requirements.txt pytest
 
       - name: check
-        env:
-          TFM_HARNESS_TOKEN: ${{ secrets.TFM_HARNESS_TOKEN }}
         run: ./scripts/check.sh pytest
 
   shellcheck:
@@ -185,6 +183,4 @@ jobs:
           TFM_HARNESS_TOKEN: ${{ secrets.TFM_HARNESS_TOKEN }}
         run: pip install -r requirements.txt
       - name: check
-        env:
-          TFM_HARNESS_TOKEN: ${{ secrets.TFM_HARNESS_TOKEN }}
         run: ./scripts/check.sh verdict

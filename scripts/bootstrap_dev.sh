@@ -62,8 +62,10 @@ if [ ! -d "$VENV" ]; then
   "$PYTHON" -m venv "$VENV"
 fi
 
-HARNESS_VERSION="0.1.0"
+HARNESS_VERSION="0.1.1"
 
+# requirements.lock pins the public dependency set; the private tfm-harness package is
+# installed separately above the lock at the tag pinned in requirements.txt.
 echo "== installing requirements.lock (downloads torch and the TabPFN wheel once)"
 "$VENV/bin/python" -m pip install --quiet --upgrade pip
 "$VENV/bin/python" -m pip install --quiet -r requirements.lock
