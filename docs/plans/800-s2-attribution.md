@@ -122,3 +122,23 @@ Spearman, top-ten Jaccard against the chance baseline, signed agreement per top 
 within-block rank-agreement diagnostic. The two `docs/shared/explainability_*` documents named
 by #800 are absent from this worktree; the method is restated here and in the script so the run
 does not depend on an absent file.
+
+## Result — completed host v3 run (2026-12-15)
+
+The local v3 checkpoint ran on the host with the locked environment. The new run is listed in
+`results/INDEX.md` and retains the earlier `UNTESTED` run as its own record.
+
+- **Verdict: `genuine_rank_disagreement`.** Block-level Spearman is **0.450549**, below the 0.8
+  bar. Top-ten Jaccard is **0.666667** against the chance baseline **0.384615**.
+- TFM test AUC (five folds) is **0.542029**; GLM test AUC is **0.574007**; both arms use the
+  same fixed 2,000-row working set.
+- Top TFM blocks are `polholder_BMCevol`, `vehicle_age` and `prem_freqperyear`; all three agree
+  in sign with the GLM. No top block has an opposite sign.
+- The premium block ranks **14th** for the TFM and **1st** for the GLM; its opposite sign is not
+  a top-block sign report. Within-block rank agreement is better than chance only in the
+  premium block (`p = 0.5` in the two-feature vehicle block; singleton blocks have no within-block
+  rank test).
+- This result is on the fixed 2,000-row working set, not the full 23,060-row table. The TFM
+  attribution is held-out permutation importance with the sign taken from the feature-prediction
+  Spearman correlation.
+

@@ -1,0 +1,6 @@
+fold,row_cap,n_train,n_test,glm_iterations,glm_max_iter,glm_converged,glm_backend,glm_auc,tfm_auc
+0,2000,1599,401,3496,20000,true,"sklearn.LogisticRegression(penalty=None,lbfgs)",0.572901,0.540225
+1,2000,1600,400,3465,20000,true,"sklearn.LogisticRegression(penalty=None,lbfgs)",0.5652,0.558571
+2,2000,1600,400,3461,20000,true,"sklearn.LogisticRegression(penalty=None,lbfgs)",0.567111,0.514242
+3,2000,1600,400,3752,20000,true,"sklearn.LogisticRegression(penalty=None,lbfgs)",0.563122,0.540761
+4,2000,1601,399,3437,20000,true,"sklearn.LogisticRegression(penalty=None,lbfgs)",0.601702,0.556344

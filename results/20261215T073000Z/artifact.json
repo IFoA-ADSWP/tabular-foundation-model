@@ -1,0 +1,2204 @@
+{
+  "command": "python scripts/diagnostics/s2_attribution.py --run-id 20261215T073000Z",
+  "created_utc": "2026-12-15T15:26:16Z",
+  "dataset": "eudirectlapse",
+  "diagnostic": "s2_attribution",
+  "environment_pins": {
+    "numpy_available": true,
+    "packages": {
+      "numpy": "1.26.4",
+      "pandas": "2.3.3",
+      "scikit-learn": "1.6.1",
+      "scipy": "1.17.1",
+      "tabpfn": "8.5.0",
+      "tabpfn-client": "0.3.3",
+      "torch": "2.13.0"
+    },
+    "pandas_available": true,
+    "platform": "macOS-26.5.1-arm64-arm-64bit",
+    "python": "3.12.2",
+    "requirements_lock_pins": {
+      "numpy": "1.26.4",
+      "pandas": "2.3.3",
+      "scikit-learn": "1.6.1",
+      "scipy": "1.17.1",
+      "tabpfn": "8.5.0",
+      "tabpfn-client": "0.3.3",
+      "torch": "2.13.0"
+    },
+    "scikit_learn_available": true,
+    "tabpfn_available": true
+  },
+  "measurements": {
+    "blocks_table": {
+      "row_cap": 2000,
+      "rows": [
+        {
+          "block": "polholder_BMCevol",
+          "features": [
+            "polholder_BMCevol"
+          ],
+          "glm_abs_coef_total": 0.120064,
+          "glm_sign": -1,
+          "glm_signed_total": -0.120064,
+          "is_top_block": true,
+          "max_abs_correlation": null,
+          "opposite_sign": false,
+          "row_cap": 2000,
+          "rule": "singleton",
+          "signed_agreement": true,
+          "size": 1,
+          "tfm_block_rank": 1,
+          "tfm_importance_total": 0.009103,
+          "tfm_sign": -1,
+          "tfm_signed_total": -0.009103,
+          "within_block_rank_agreement": null
+        },
+        {
+          "block": "vehicle_age",
+          "features": [
+            "vehicl_age",
+            "vehicl_agepurchase"
+          ],
+          "glm_abs_coef_total": 0.213312,
+          "glm_sign": -1,
+          "glm_signed_total": -0.213312,
+          "is_top_block": true,
+          "max_abs_correlation": 0.598112,
+          "opposite_sign": false,
+          "row_cap": 2000,
+          "rule": "numeric connected component at |r| >= 0.5",
+          "signed_agreement": true,
+          "size": 2,
+          "tfm_block_rank": 2,
+          "tfm_importance_total": 0.00876,
+          "tfm_sign": -1,
+          "tfm_signed_total": -0.00876,
+          "within_block_rank_agreement": {
+            "better_than_chance": false,
+            "method": "exact",
+            "n_null": 2,
+            "null_mean": 0.0,
+            "null_sd": 1.0,
+            "p_value": 0.5,
+            "spearman": 1.0
+          }
+        },
+        {
+          "block": "prem_freqperyear",
+          "features": [
+            "prem_freqperyear"
+          ],
+          "glm_abs_coef_total": 0.154873,
+          "glm_sign": -1,
+          "glm_signed_total": -0.154873,
+          "is_top_block": true,
+          "max_abs_correlation": null,
+          "opposite_sign": false,
+          "row_cap": 2000,
+          "rule": "singleton",
+          "signed_agreement": true,
+          "size": 1,
+          "tfm_block_rank": 3,
+          "tfm_importance_total": 0.004497,
+          "tfm_sign": -1,
+          "tfm_signed_total": -0.004497,
+          "within_block_rank_agreement": null
+        },
+        {
+          "block": "policy_caruse",
+          "features": [
+            "policy_caruse"
+          ],
+          "glm_abs_coef_total": 0.157453,
+          "glm_sign": -1,
+          "glm_signed_total": -0.157453,
+          "is_top_block": false,
+          "max_abs_correlation": null,
+          "opposite_sign": false,
+          "row_cap": 2000,
+          "rule": "singleton",
+          "signed_agreement": true,
+          "size": 1,
+          "tfm_block_rank": 4,
+          "tfm_importance_total": 0.00437,
+          "tfm_sign": -1,
+          "tfm_signed_total": -0.00437,
+          "within_block_rank_agreement": null
+        },
+        {
+          "block": "polholder_gender",
+          "features": [
+            "polholder_gender"
+          ],
+          "glm_abs_coef_total": 0.109542,
+          "glm_sign": 1,
+          "glm_signed_total": 0.109542,
+          "is_top_block": false,
+          "max_abs_correlation": null,
+          "opposite_sign": false,
+          "row_cap": 2000,
+          "rule": "singleton",
+          "signed_agreement": true,
+          "size": 1,
+          "tfm_block_rank": 5,
+          "tfm_importance_total": 0.003346,
+          "tfm_sign": 1,
+          "tfm_signed_total": 0.003346,
+          "within_block_rank_agreement": null
+        },
+        {
+          "block": "block_policy_age",
+          "features": [
+            "policy_age"
+          ],
+          "glm_abs_coef_total": 0.125419,
+          "glm_sign": -1,
+          "glm_signed_total": -0.125419,
+          "is_top_block": false,
+          "max_abs_correlation": null,
+          "opposite_sign": false,
+          "row_cap": 2000,
+          "rule": "numeric connected component at |r| >= 0.5",
+          "signed_agreement": true,
+          "size": 1,
+          "tfm_block_rank": 6,
+          "tfm_importance_total": 0.000993,
+          "tfm_sign": -1,
+          "tfm_signed_total": -0.000993,
+          "within_block_rank_agreement": null
+        },
+        {
+          "block": "vehicl_powerkw",
+          "features": [
+            "vehicl_powerkw"
+          ],
+          "glm_abs_coef_total": 0.110747,
+          "glm_sign": -1,
+          "glm_signed_total": -0.110747,
+          "is_top_block": false,
+          "max_abs_correlation": null,
+          "opposite_sign": false,
+          "row_cap": 2000,
+          "rule": "singleton",
+          "signed_agreement": true,
+          "size": 1,
+          "tfm_block_rank": 7,
+          "tfm_importance_total": 0.00072,
+          "tfm_sign": -1,
+          "tfm_signed_total": -0.00072,
+          "within_block_rank_agreement": null
+        },
+        {
+          "block": "polholder_job",
+          "features": [
+            "polholder_job"
+          ],
+          "glm_abs_coef_total": 0.053323,
+          "glm_sign": -1,
+          "glm_signed_total": -0.053323,
+          "is_top_block": false,
+          "max_abs_correlation": null,
+          "opposite_sign": false,
+          "row_cap": 2000,
+          "rule": "singleton",
+          "signed_agreement": true,
+          "size": 1,
+          "tfm_block_rank": 8,
+          "tfm_importance_total": 0.000179,
+          "tfm_sign": -1,
+          "tfm_signed_total": -0.000179,
+          "within_block_rank_agreement": null
+        },
+        {
+          "block": "polholder_diffdriver",
+          "features": [
+            "polholder_diffdriver"
+          ],
+          "glm_abs_coef_total": 0.021632,
+          "glm_sign": 1,
+          "glm_signed_total": 0.021632,
+          "is_top_block": false,
+          "max_abs_correlation": null,
+          "opposite_sign": true,
+          "row_cap": 2000,
+          "rule": "singleton",
+          "signed_agreement": false,
+          "size": 1,
+          "tfm_block_rank": 9,
+          "tfm_importance_total": -0.001748,
+          "tfm_sign": -1,
+          "tfm_signed_total": -0.001748,
+          "within_block_rank_agreement": null
+        },
+        {
+          "block": "block_polholder_age",
+          "features": [
+            "polholder_age"
+          ],
+          "glm_abs_coef_total": 0.035948,
+          "glm_sign": -1,
+          "glm_signed_total": -0.035948,
+          "is_top_block": false,
+          "max_abs_correlation": null,
+          "opposite_sign": true,
+          "row_cap": 2000,
+          "rule": "numeric connected component at |r| >= 0.5",
+          "signed_agreement": false,
+          "size": 1,
+          "tfm_block_rank": 10,
+          "tfm_importance_total": -0.002177,
+          "tfm_sign": 1,
+          "tfm_signed_total": 0.002177,
+          "within_block_rank_agreement": null
+        },
+        {
+          "block": "vehicl_region",
+          "features": [
+            "vehicl_region"
+          ],
+          "glm_abs_coef_total": 0.077757,
+          "glm_sign": -1,
+          "glm_signed_total": -0.077757,
+          "is_top_block": false,
+          "max_abs_correlation": null,
+          "opposite_sign": true,
+          "row_cap": 2000,
+          "rule": "singleton",
+          "signed_agreement": false,
+          "size": 1,
+          "tfm_block_rank": 11,
+          "tfm_importance_total": -0.002775,
+          "tfm_sign": 1,
+          "tfm_signed_total": 0.002775,
+          "within_block_rank_agreement": null
+        },
+        {
+          "block": "block_policy_nbcontract",
+          "features": [
+            "policy_nbcontract"
+          ],
+          "glm_abs_coef_total": 0.052915,
+          "glm_sign": 1,
+          "glm_signed_total": 0.052915,
+          "is_top_block": false,
+          "max_abs_correlation": null,
+          "opposite_sign": true,
+          "row_cap": 2000,
+          "rule": "numeric connected component at |r| >= 0.5",
+          "signed_agreement": false,
+          "size": 1,
+          "tfm_block_rank": 12,
+          "tfm_importance_total": -0.003808,
+          "tfm_sign": -1,
+          "tfm_signed_total": -0.003808,
+          "within_block_rank_agreement": null
+        },
+        {
+          "block": "vehicl_garage",
+          "features": [
+            "vehicl_garage"
+          ],
+          "glm_abs_coef_total": 0.050662,
+          "glm_sign": 1,
+          "glm_signed_total": 0.050662,
+          "is_top_block": false,
+          "max_abs_correlation": null,
+          "opposite_sign": false,
+          "row_cap": 2000,
+          "rule": "singleton",
+          "signed_agreement": true,
+          "size": 1,
+          "tfm_block_rank": 13,
+          "tfm_importance_total": -0.007367,
+          "tfm_sign": 1,
+          "tfm_signed_total": 0.007367,
+          "within_block_rank_agreement": null
+        },
+        {
+          "block": "premium",
+          "features": [
+            "prem_final",
+            "prem_last",
+            "prem_market",
+            "prem_pure"
+          ],
+          "glm_abs_coef_total": 1.779682,
+          "glm_sign": 1,
+          "glm_signed_total": 0.086953,
+          "is_top_block": false,
+          "max_abs_correlation": 0.990542,
+          "opposite_sign": true,
+          "row_cap": 2000,
+          "rule": "explicitly pre-registered; near-collinear premium columns",
+          "signed_agreement": false,
+          "size": 4,
+          "tfm_block_rank": 14,
+          "tfm_importance_total": -0.014788,
+          "tfm_sign": -1,
+          "tfm_signed_total": -0.014788,
+          "within_block_rank_agreement": {
+            "better_than_chance": true,
+            "method": "exact",
+            "n_null": 24,
+            "null_mean": 0.0,
+            "null_sd": 0.57735,
+            "p_value": 0.041667,
+            "spearman": 1.0
+          }
+        }
+      ]
+    },
+    "comparison": {
+      "block_spearman": 0.450549,
+      "block_spearman_raw_glm": 0.674725,
+      "blocks": [
+        {
+          "block": "polholder_BMCevol",
+          "features": [
+            "polholder_BMCevol"
+          ],
+          "glm_abs_coef_total": 0.120064,
+          "glm_sign": -1,
+          "glm_signed_total": -0.120064,
+          "is_top_block": true,
+          "max_abs_correlation": null,
+          "opposite_sign": false,
+          "row_cap": 2000,
+          "rule": "singleton",
+          "signed_agreement": true,
+          "size": 1,
+          "tfm_block_rank": 1,
+          "tfm_importance_total": 0.009103,
+          "tfm_sign": -1,
+          "tfm_signed_total": -0.009103,
+          "within_block_rank_agreement": null
+        },
+        {
+          "block": "vehicle_age",
+          "features": [
+            "vehicl_age",
+            "vehicl_agepurchase"
+          ],
+          "glm_abs_coef_total": 0.213312,
+          "glm_sign": -1,
+          "glm_signed_total": -0.213312,
+          "is_top_block": true,
+          "max_abs_correlation": 0.598112,
+          "opposite_sign": false,
+          "row_cap": 2000,
+          "rule": "numeric connected component at |r| >= 0.5",
+          "signed_agreement": true,
+          "size": 2,
+          "tfm_block_rank": 2,
+          "tfm_importance_total": 0.00876,
+          "tfm_sign": -1,
+          "tfm_signed_total": -0.00876,
+          "within_block_rank_agreement": {
+            "better_than_chance": false,
+            "method": "exact",
+            "n_null": 2,
+            "null_mean": 0.0,
+            "null_sd": 1.0,
+            "p_value": 0.5,
+            "spearman": 1.0
+          }
+        },
+        {
+          "block": "prem_freqperyear",
+          "features": [
+            "prem_freqperyear"
+          ],
+          "glm_abs_coef_total": 0.154873,
+          "glm_sign": -1,
+          "glm_signed_total": -0.154873,
+          "is_top_block": true,
+          "max_abs_correlation": null,
+          "opposite_sign": false,
+          "row_cap": 2000,
+          "rule": "singleton",
+          "signed_agreement": true,
+          "size": 1,
+          "tfm_block_rank": 3,
+          "tfm_importance_total": 0.004497,
+          "tfm_sign": -1,
+          "tfm_signed_total": -0.004497,
+          "within_block_rank_agreement": null
+        },
+        {
+          "block": "policy_caruse",
+          "features": [
+            "policy_caruse"
+          ],
+          "glm_abs_coef_total": 0.157453,
+          "glm_sign": -1,
+          "glm_signed_total": -0.157453,
+          "is_top_block": false,
+          "max_abs_correlation": null,
+          "opposite_sign": false,
+          "row_cap": 2000,
+          "rule": "singleton",
+          "signed_agreement": true,
+          "size": 1,
+          "tfm_block_rank": 4,
+          "tfm_importance_total": 0.00437,
+          "tfm_sign": -1,
+          "tfm_signed_total": -0.00437,
+          "within_block_rank_agreement": null
+        },
+        {
+          "block": "polholder_gender",
+          "features": [
+            "polholder_gender"
+          ],
+          "glm_abs_coef_total": 0.109542,
+          "glm_sign": 1,
+          "glm_signed_total": 0.109542,
+          "is_top_block": false,
+          "max_abs_correlation": null,
+          "opposite_sign": false,
+          "row_cap": 2000,
+          "rule": "singleton",
+          "signed_agreement": true,
+          "size": 1,
+          "tfm_block_rank": 5,
+          "tfm_importance_total": 0.003346,
+          "tfm_sign": 1,
+          "tfm_signed_total": 0.003346,
+          "within_block_rank_agreement": null
+        },
+        {
+          "block": "block_policy_age",
+          "features": [
+            "policy_age"
+          ],
+          "glm_abs_coef_total": 0.125419,
+          "glm_sign": -1,
+          "glm_signed_total": -0.125419,
+          "is_top_block": false,
+          "max_abs_correlation": null,
+          "opposite_sign": false,
+          "row_cap": 2000,
+          "rule": "numeric connected component at |r| >= 0.5",
+          "signed_agreement": true,
+          "size": 1,
+          "tfm_block_rank": 6,
+          "tfm_importance_total": 0.000993,
+          "tfm_sign": -1,
+          "tfm_signed_total": -0.000993,
+          "within_block_rank_agreement": null
+        },
+        {
+          "block": "vehicl_powerkw",
+          "features": [
+            "vehicl_powerkw"
+          ],
+          "glm_abs_coef_total": 0.110747,
+          "glm_sign": -1,
+          "glm_signed_total": -0.110747,
+          "is_top_block": false,
+          "max_abs_correlation": null,
+          "opposite_sign": false,
+          "row_cap": 2000,
+          "rule": "singleton",
+          "signed_agreement": true,
+          "size": 1,
+          "tfm_block_rank": 7,
+          "tfm_importance_total": 0.00072,
+          "tfm_sign": -1,
+          "tfm_signed_total": -0.00072,
+          "within_block_rank_agreement": null
+        },
+        {
+          "block": "polholder_job",
+          "features": [
+            "polholder_job"
+          ],
+          "glm_abs_coef_total": 0.053323,
+          "glm_sign": -1,
+          "glm_signed_total": -0.053323,
+          "is_top_block": false,
+          "max_abs_correlation": null,
+          "opposite_sign": false,
+          "row_cap": 2000,
+          "rule": "singleton",
+          "signed_agreement": true,
+          "size": 1,
+          "tfm_block_rank": 8,
+          "tfm_importance_total": 0.000179,
+          "tfm_sign": -1,
+          "tfm_signed_total": -0.000179,
+          "within_block_rank_agreement": null
+        },
+        {
+          "block": "polholder_diffdriver",
+          "features": [
+            "polholder_diffdriver"
+          ],
+          "glm_abs_coef_total": 0.021632,
+          "glm_sign": 1,
+          "glm_signed_total": 0.021632,
+          "is_top_block": false,
+          "max_abs_correlation": null,
+          "opposite_sign": true,
+          "row_cap": 2000,
+          "rule": "singleton",
+          "signed_agreement": false,
+          "size": 1,
+          "tfm_block_rank": 9,
+          "tfm_importance_total": -0.001748,
+          "tfm_sign": -1,
+          "tfm_signed_total": -0.001748,
+          "within_block_rank_agreement": null
+        },
+        {
+          "block": "block_polholder_age",
+          "features": [
+            "polholder_age"
+          ],
+          "glm_abs_coef_total": 0.035948,
+          "glm_sign": -1,
+          "glm_signed_total": -0.035948,
+          "is_top_block": false,
+          "max_abs_correlation": null,
+          "opposite_sign": true,
+          "row_cap": 2000,
+          "rule": "numeric connected component at |r| >= 0.5",
+          "signed_agreement": false,
+          "size": 1,
+          "tfm_block_rank": 10,
+          "tfm_importance_total": -0.002177,
+          "tfm_sign": 1,
+          "tfm_signed_total": 0.002177,
+          "within_block_rank_agreement": null
+        },
+        {
+          "block": "vehicl_region",
+          "features": [
+            "vehicl_region"
+          ],
+          "glm_abs_coef_total": 0.077757,
+          "glm_sign": -1,
+          "glm_signed_total": -0.077757,
+          "is_top_block": false,
+          "max_abs_correlation": null,
+          "opposite_sign": true,
+          "row_cap": 2000,
+          "rule": "singleton",
+          "signed_agreement": false,
+          "size": 1,
+          "tfm_block_rank": 11,
+          "tfm_importance_total": -0.002775,
+          "tfm_sign": 1,
+          "tfm_signed_total": 0.002775,
+          "within_block_rank_agreement": null
+        },
+        {
+          "block": "block_policy_nbcontract",
+          "features": [
+            "policy_nbcontract"
+          ],
+          "glm_abs_coef_total": 0.052915,
+          "glm_sign": 1,
+          "glm_signed_total": 0.052915,
+          "is_top_block": false,
+          "max_abs_correlation": null,
+          "opposite_sign": true,
+          "row_cap": 2000,
+          "rule": "numeric connected component at |r| >= 0.5",
+          "signed_agreement": false,
+          "size": 1,
+          "tfm_block_rank": 12,
+          "tfm_importance_total": -0.003808,
+          "tfm_sign": -1,
+          "tfm_signed_total": -0.003808,
+          "within_block_rank_agreement": null
+        },
+        {
+          "block": "vehicl_garage",
+          "features": [
+            "vehicl_garage"
+          ],
+          "glm_abs_coef_total": 0.050662,
+          "glm_sign": 1,
+          "glm_signed_total": 0.050662,
+          "is_top_block": false,
+          "max_abs_correlation": null,
+          "opposite_sign": false,
+          "row_cap": 2000,
+          "rule": "singleton",
+          "signed_agreement": true,
+          "size": 1,
+          "tfm_block_rank": 13,
+          "tfm_importance_total": -0.007367,
+          "tfm_sign": 1,
+          "tfm_signed_total": 0.007367,
+          "within_block_rank_agreement": null
+        },
+        {
+          "block": "premium",
+          "features": [
+            "prem_final",
+            "prem_last",
+            "prem_market",
+            "prem_pure"
+          ],
+          "glm_abs_coef_total": 1.779682,
+          "glm_sign": 1,
+          "glm_signed_total": 0.086953,
+          "is_top_block": false,
+          "max_abs_correlation": 0.990542,
+          "opposite_sign": true,
+          "row_cap": 2000,
+          "rule": "explicitly pre-registered; near-collinear premium columns",
+          "signed_agreement": false,
+          "size": 4,
+          "tfm_block_rank": 14,
+          "tfm_importance_total": -0.014788,
+          "tfm_sign": -1,
+          "tfm_signed_total": -0.014788,
+          "within_block_rank_agreement": {
+            "better_than_chance": true,
+            "method": "exact",
+            "n_null": 24,
+            "null_mean": 0.0,
+            "null_sd": 0.57735,
+            "p_value": 0.041667,
+            "spearman": 1.0
+          }
+        }
+      ],
+      "row_cap": 2000,
+      "signed_agreement": [
+        {
+          "block": "polholder_BMCevol",
+          "features": [
+            "polholder_BMCevol"
+          ],
+          "glm_sign": -1,
+          "glm_signed_total": -0.120064,
+          "is_top_block": true,
+          "opposite_sign": false,
+          "row_cap": 2000,
+          "signed_agreement": true,
+          "tfm_sign": -1,
+          "tfm_signed_total": -0.009103
+        },
+        {
+          "block": "vehicle_age",
+          "features": [
+            "vehicl_age",
+            "vehicl_agepurchase"
+          ],
+          "glm_sign": -1,
+          "glm_signed_total": -0.213312,
+          "is_top_block": true,
+          "opposite_sign": false,
+          "row_cap": 2000,
+          "signed_agreement": true,
+          "tfm_sign": -1,
+          "tfm_signed_total": -0.00876
+        },
+        {
+          "block": "prem_freqperyear",
+          "features": [
+            "prem_freqperyear"
+          ],
+          "glm_sign": -1,
+          "glm_signed_total": -0.154873,
+          "is_top_block": true,
+          "opposite_sign": false,
+          "row_cap": 2000,
+          "signed_agreement": true,
+          "tfm_sign": -1,
+          "tfm_signed_total": -0.004497
+        },
+        {
+          "block": "policy_caruse",
+          "features": [
+            "policy_caruse"
+          ],
+          "glm_sign": -1,
+          "glm_signed_total": -0.157453,
+          "is_top_block": false,
+          "opposite_sign": false,
+          "row_cap": 2000,
+          "signed_agreement": true,
+          "tfm_sign": -1,
+          "tfm_signed_total": -0.00437
+        },
+        {
+          "block": "polholder_gender",
+          "features": [
+            "polholder_gender"
+          ],
+          "glm_sign": 1,
+          "glm_signed_total": 0.109542,
+          "is_top_block": false,
+          "opposite_sign": false,
+          "row_cap": 2000,
+          "signed_agreement": true,
+          "tfm_sign": 1,
+          "tfm_signed_total": 0.003346
+        },
+        {
+          "block": "block_policy_age",
+          "features": [
+            "policy_age"
+          ],
+          "glm_sign": -1,
+          "glm_signed_total": -0.125419,
+          "is_top_block": false,
+          "opposite_sign": false,
+          "row_cap": 2000,
+          "signed_agreement": true,
+          "tfm_sign": -1,
+          "tfm_signed_total": -0.000993
+        },
+        {
+          "block": "vehicl_powerkw",
+          "features": [
+            "vehicl_powerkw"
+          ],
+          "glm_sign": -1,
+          "glm_signed_total": -0.110747,
+          "is_top_block": false,
+          "opposite_sign": false,
+          "row_cap": 2000,
+          "signed_agreement": true,
+          "tfm_sign": -1,
+          "tfm_signed_total": -0.00072
+        },
+        {
+          "block": "polholder_job",
+          "features": [
+            "polholder_job"
+          ],
+          "glm_sign": -1,
+          "glm_signed_total": -0.053323,
+          "is_top_block": false,
+          "opposite_sign": false,
+          "row_cap": 2000,
+          "signed_agreement": true,
+          "tfm_sign": -1,
+          "tfm_signed_total": -0.000179
+        },
+        {
+          "block": "polholder_diffdriver",
+          "features": [
+            "polholder_diffdriver"
+          ],
+          "glm_sign": 1,
+          "glm_signed_total": 0.021632,
+          "is_top_block": false,
+          "opposite_sign": true,
+          "row_cap": 2000,
+          "signed_agreement": false,
+          "tfm_sign": -1,
+          "tfm_signed_total": -0.001748
+        },
+        {
+          "block": "block_polholder_age",
+          "features": [
+            "polholder_age"
+          ],
+          "glm_sign": -1,
+          "glm_signed_total": -0.035948,
+          "is_top_block": false,
+          "opposite_sign": true,
+          "row_cap": 2000,
+          "signed_agreement": false,
+          "tfm_sign": 1,
+          "tfm_signed_total": 0.002177
+        },
+        {
+          "block": "vehicl_region",
+          "features": [
+            "vehicl_region"
+          ],
+          "glm_sign": -1,
+          "glm_signed_total": -0.077757,
+          "is_top_block": false,
+          "opposite_sign": true,
+          "row_cap": 2000,
+          "signed_agreement": false,
+          "tfm_sign": 1,
+          "tfm_signed_total": 0.002775
+        },
+        {
+          "block": "block_policy_nbcontract",
+          "features": [
+            "policy_nbcontract"
+          ],
+          "glm_sign": 1,
+          "glm_signed_total": 0.052915,
+          "is_top_block": false,
+          "opposite_sign": true,
+          "row_cap": 2000,
+          "signed_agreement": false,
+          "tfm_sign": -1,
+          "tfm_signed_total": -0.003808
+        },
+        {
+          "block": "vehicl_garage",
+          "features": [
+            "vehicl_garage"
+          ],
+          "glm_sign": 1,
+          "glm_signed_total": 0.050662,
+          "is_top_block": false,
+          "opposite_sign": false,
+          "row_cap": 2000,
+          "signed_agreement": true,
+          "tfm_sign": 1,
+          "tfm_signed_total": 0.007367
+        },
+        {
+          "block": "premium",
+          "features": [
+            "prem_final",
+            "prem_last",
+            "prem_market",
+            "prem_pure"
+          ],
+          "glm_sign": 1,
+          "glm_signed_total": 0.086953,
+          "is_top_block": false,
+          "opposite_sign": true,
+          "row_cap": 2000,
+          "signed_agreement": false,
+          "tfm_sign": -1,
+          "tfm_signed_total": -0.014788
+        }
+      ],
+      "top_ten_overlap": {
+        "chance_formula": "(k^2/N) / (2k - k^2/N), two independent k-subsets of N features",
+        "chance_overlap_baseline": 0.384615,
+        "glm_top_k": [
+          "prem_final",
+          "prem_pure",
+          "vehicl_agepurchase",
+          "policy_caruse",
+          "prem_freqperyear",
+          "prem_last",
+          "policy_age",
+          "polholder_BMCevol",
+          "vehicl_powerkw",
+          "polholder_gender"
+        ],
+        "jaccard": 0.666667,
+        "n_features": 18,
+        "observed_over_chance": 1.7333,
+        "only_glm": [
+          "prem_pure",
+          "prem_last"
+        ],
+        "only_tfm": [
+          "vehicl_age",
+          "polholder_job"
+        ],
+        "overlap_p_value": 0.030646,
+        "row_cap": 2000,
+        "shared": [
+          "polholder_BMCevol",
+          "polholder_gender",
+          "policy_age",
+          "policy_caruse",
+          "prem_final",
+          "prem_freqperyear",
+          "vehicl_agepurchase",
+          "vehicl_powerkw"
+        ],
+        "tfm_top_k": [
+          "polholder_BMCevol",
+          "vehicl_agepurchase",
+          "prem_freqperyear",
+          "policy_caruse",
+          "vehicl_age",
+          "polholder_gender",
+          "policy_age",
+          "vehicl_powerkw",
+          "polholder_job",
+          "prem_final"
+        ],
+        "top_k": 10
+      },
+      "verdict": {
+        "bar": {
+          "bar_met": false,
+          "block_spearman_min": 0.8,
+          "within_block_alpha": 0.05
+        },
+        "limitations": [
+          "all values are on the fixed 2000-row working set, not the full 23,060-row table",
+          "TFM attribution is held-out permutation importance (unsigned magnitude) paired with the sign of the feature-prediction Spearman correlation for the signed comparison",
+          "GLM magnitudes use training-SD-standardised coefficients; raw coefficients are reported as a sensitivity and their signs are identical"
+        ],
+        "opposite_sign_reportable": false,
+        "opposite_sign_top_blocks": [],
+        "reading": "block-level Spearman 0.451 is below the 0.8 bar: record genuine rank disagreement rather than a collinearity artefact",
+        "row_cap": 2000,
+        "top_blocks": [
+          "polholder_BMCevol",
+          "vehicle_age",
+          "prem_freqperyear"
+        ],
+        "verdict": "genuine_rank_disagreement",
+        "within_block_better_than_chance_blocks": [
+          "premium"
+        ]
+      },
+      "within_block_rank_agreement": [
+        {
+          "better_than_chance": false,
+          "block": "vehicle_age",
+          "features": [
+            "vehicl_age",
+            "vehicl_agepurchase"
+          ],
+          "method": "exact",
+          "n_null": 2,
+          "null_mean": 0.0,
+          "null_sd": 1.0,
+          "p_value": 0.5,
+          "row_cap": 2000,
+          "spearman": 1.0
+        },
+        {
+          "better_than_chance": true,
+          "block": "premium",
+          "features": [
+            "prem_final",
+            "prem_last",
+            "prem_market",
+            "prem_pure"
+          ],
+          "method": "exact",
+          "n_null": 24,
+          "null_mean": 0.0,
+          "null_sd": 0.57735,
+          "p_value": 0.041667,
+          "row_cap": 2000,
+          "spearman": 1.0
+        }
+      ]
+    },
+    "dataset": {
+      "name": "eudirectlapse",
+      "path": "/Users/Scott/projects/tabular-foundation-model-worktrees/feat-800-s2-attribution-draft/data/raw/eudirectlapse.csv",
+      "rows": 23060,
+      "sha256": "c05777d10cdc18f55b2562f732212ddb61d8ffe56c9403f2b352cde008098850",
+      "target": "lapse"
+    },
+    "features": [
+      {
+        "block": "block_polholder_age",
+        "feature": "polholder_age",
+        "glm_abs_standardized": 0.035948,
+        "glm_coef_raw": -0.002916,
+        "glm_coef_standardized": -0.035948,
+        "glm_rank": 15,
+        "glm_sign_fold_agreement": 1.0,
+        "row_cap": 2000,
+        "tfm_direction": -1,
+        "tfm_direction_correlation": -0.200199,
+        "tfm_importance": -0.002177,
+        "tfm_importance_fold_sd": 0.006231,
+        "tfm_rank": 12,
+        "tfm_signed_attribution": 0.002177,
+        "univariate_auc": 0.521864
+      },
+      {
+        "block": "polholder_BMCevol",
+        "feature": "polholder_BMCevol",
+        "glm_abs_standardized": 0.120064,
+        "glm_coef_raw": -0.211904,
+        "glm_coef_standardized": -0.120064,
+        "glm_rank": 8,
+        "glm_sign_fold_agreement": 1.0,
+        "row_cap": 2000,
+        "tfm_direction": -1,
+        "tfm_direction_correlation": -0.250159,
+        "tfm_importance": 0.009103,
+        "tfm_importance_fold_sd": 0.00695,
+        "tfm_rank": 1,
+        "tfm_signed_attribution": -0.009103,
+        "univariate_auc": 0.543941
+      },
+      {
+        "block": "polholder_diffdriver",
+        "feature": "polholder_diffdriver",
+        "glm_abs_standardized": 0.021632,
+        "glm_coef_raw": 0.017211,
+        "glm_coef_standardized": 0.021632,
+        "glm_rank": 18,
+        "glm_sign_fold_agreement": 0.8,
+        "row_cap": 2000,
+        "tfm_direction": 1,
+        "tfm_direction_correlation": 0.054461,
+        "tfm_importance": -0.001748,
+        "tfm_importance_fold_sd": 0.003407,
+        "tfm_rank": 11,
+        "tfm_signed_attribution": -0.001748,
+        "univariate_auc": 0.504158
+      },
+      {
+        "block": "polholder_gender",
+        "feature": "polholder_gender",
+        "glm_abs_standardized": 0.109542,
+        "glm_coef_raw": 0.229173,
+        "glm_coef_standardized": 0.109542,
+        "glm_rank": 10,
+        "glm_sign_fold_agreement": 1.0,
+        "row_cap": 2000,
+        "tfm_direction": 1,
+        "tfm_direction_correlation": 0.098472,
+        "tfm_importance": 0.003346,
+        "tfm_importance_fold_sd": 0.003729,
+        "tfm_rank": 6,
+        "tfm_signed_attribution": 0.003346,
+        "univariate_auc": 0.526322
+      },
+      {
+        "block": "polholder_job",
+        "feature": "polholder_job",
+        "glm_abs_standardized": 0.053323,
+        "glm_coef_raw": -0.108162,
+        "glm_coef_standardized": -0.053323,
+        "glm_rank": 12,
+        "glm_sign_fold_agreement": 1.0,
+        "row_cap": 2000,
+        "tfm_direction": -1,
+        "tfm_direction_correlation": -0.080625,
+        "tfm_importance": 0.000179,
+        "tfm_importance_fold_sd": 0.003794,
+        "tfm_rank": 9,
+        "tfm_signed_attribution": -0.000179,
+        "univariate_auc": 0.507848
+      },
+      {
+        "block": "block_policy_age",
+        "feature": "policy_age",
+        "glm_abs_standardized": 0.125419,
+        "glm_coef_raw": -0.039665,
+        "glm_coef_standardized": -0.125419,
+        "glm_rank": 7,
+        "glm_sign_fold_agreement": 1.0,
+        "row_cap": 2000,
+        "tfm_direction": -1,
+        "tfm_direction_correlation": -0.266109,
+        "tfm_importance": 0.000993,
+        "tfm_importance_fold_sd": 0.005382,
+        "tfm_rank": 7,
+        "tfm_signed_attribution": -0.000993,
+        "univariate_auc": 0.527168
+      },
+      {
+        "block": "policy_caruse",
+        "feature": "policy_caruse",
+        "glm_abs_standardized": 0.157453,
+        "glm_coef_raw": -0.434326,
+        "glm_coef_standardized": -0.157453,
+        "glm_rank": 4,
+        "glm_sign_fold_agreement": 1.0,
+        "row_cap": 2000,
+        "tfm_direction": -1,
+        "tfm_direction_correlation": -0.332322,
+        "tfm_importance": 0.00437,
+        "tfm_importance_fold_sd": 0.011425,
+        "tfm_rank": 4,
+        "tfm_signed_attribution": -0.00437,
+        "univariate_auc": 0.530333
+      },
+      {
+        "block": "block_policy_nbcontract",
+        "feature": "policy_nbcontract",
+        "glm_abs_standardized": 0.052915,
+        "glm_coef_raw": 0.064013,
+        "glm_coef_standardized": 0.052915,
+        "glm_rank": 13,
+        "glm_sign_fold_agreement": 1.0,
+        "row_cap": 2000,
+        "tfm_direction": 1,
+        "tfm_direction_correlation": 0.087852,
+        "tfm_importance": -0.003808,
+        "tfm_importance_fold_sd": 0.006585,
+        "tfm_rank": 15,
+        "tfm_signed_attribution": -0.003808,
+        "univariate_auc": 0.526219
+      },
+      {
+        "block": "premium",
+        "feature": "prem_final",
+        "glm_abs_standardized": 0.933317,
+        "glm_coef_raw": 0.004416,
+        "glm_coef_standardized": 0.933317,
+        "glm_rank": 1,
+        "glm_sign_fold_agreement": 1.0,
+        "row_cap": 2000,
+        "tfm_direction": 1,
+        "tfm_direction_correlation": 0.109721,
+        "tfm_importance": -0.001019,
+        "tfm_importance_fold_sd": 0.001678,
+        "tfm_rank": 10,
+        "tfm_signed_attribution": -0.001019,
+        "univariate_auc": 0.518136
+      },
+      {
+        "block": "prem_freqperyear",
+        "feature": "prem_freqperyear",
+        "glm_abs_standardized": 0.154873,
+        "glm_coef_raw": -0.120215,
+        "glm_coef_standardized": -0.154873,
+        "glm_rank": 5,
+        "glm_sign_fold_agreement": 1.0,
+        "row_cap": 2000,
+        "tfm_direction": -1,
+        "tfm_direction_correlation": -0.151337,
+        "tfm_importance": 0.004497,
+        "tfm_importance_fold_sd": 0.011243,
+        "tfm_rank": 3,
+        "tfm_signed_attribution": -0.004497,
+        "univariate_auc": 0.534198
+      },
+      {
+        "block": "premium",
+        "feature": "prem_last",
+        "glm_abs_standardized": 0.14266,
+        "glm_coef_raw": -0.000631,
+        "glm_coef_standardized": -0.14266,
+        "glm_rank": 6,
+        "glm_sign_fold_agreement": 0.8,
+        "row_cap": 2000,
+        "tfm_direction": 1,
+        "tfm_direction_correlation": 0.112373,
+        "tfm_importance": -0.004541,
+        "tfm_importance_fold_sd": 0.008084,
+        "tfm_rank": 16,
+        "tfm_signed_attribution": -0.004541,
+        "univariate_auc": 0.519717
+      },
+      {
+        "block": "premium",
+        "feature": "prem_market",
+        "glm_abs_standardized": 0.035019,
+        "glm_coef_raw": -0.000174,
+        "glm_coef_standardized": -0.035019,
+        "glm_rank": 16,
+        "glm_sign_fold_agreement": 0.6,
+        "row_cap": 2000,
+        "tfm_direction": 1,
+        "tfm_direction_correlation": 0.194938,
+        "tfm_importance": -0.006891,
+        "tfm_importance_fold_sd": 0.005348,
+        "tfm_rank": 17,
+        "tfm_signed_attribution": -0.006891,
+        "univariate_auc": 0.529064
+      },
+      {
+        "block": "premium",
+        "feature": "prem_pure",
+        "glm_abs_standardized": 0.668686,
+        "glm_coef_raw": -0.003428,
+        "glm_coef_standardized": -0.668686,
+        "glm_rank": 2,
+        "glm_sign_fold_agreement": 1.0,
+        "row_cap": 2000,
+        "tfm_direction": 1,
+        "tfm_direction_correlation": 0.09229,
+        "tfm_importance": -0.002337,
+        "tfm_importance_fold_sd": 0.004736,
+        "tfm_rank": 13,
+        "tfm_signed_attribution": -0.002337,
+        "univariate_auc": 0.515037
+      },
+      {
+        "block": "vehicle_age",
+        "feature": "vehicl_age",
+        "glm_abs_standardized": 0.030827,
+        "glm_coef_raw": -0.008612,
+        "glm_coef_standardized": -0.030827,
+        "glm_rank": 17,
+        "glm_sign_fold_agreement": 0.8,
+        "row_cap": 2000,
+        "tfm_direction": -1,
+        "tfm_direction_correlation": -0.331252,
+        "tfm_importance": 0.003587,
+        "tfm_importance_fold_sd": 0.009991,
+        "tfm_rank": 5,
+        "tfm_signed_attribution": -0.003587,
+        "univariate_auc": 0.554167
+      },
+      {
+        "block": "vehicle_age",
+        "feature": "vehicl_agepurchase",
+        "glm_abs_standardized": 0.182485,
+        "glm_coef_raw": -0.037117,
+        "glm_coef_standardized": -0.182485,
+        "glm_rank": 3,
+        "glm_sign_fold_agreement": 1.0,
+        "row_cap": 2000,
+        "tfm_direction": -1,
+        "tfm_direction_correlation": -0.163428,
+        "tfm_importance": 0.005173,
+        "tfm_importance_fold_sd": 0.006834,
+        "tfm_rank": 2,
+        "tfm_signed_attribution": -0.005173,
+        "univariate_auc": 0.53237
+      },
+      {
+        "block": "vehicl_garage",
+        "feature": "vehicl_garage",
+        "glm_abs_standardized": 0.050662,
+        "glm_coef_raw": 0.027809,
+        "glm_coef_standardized": 0.050662,
+        "glm_rank": 14,
+        "glm_sign_fold_agreement": 0.8,
+        "row_cap": 2000,
+        "tfm_direction": -1,
+        "tfm_direction_correlation": -0.012962,
+        "tfm_importance": -0.007367,
+        "tfm_importance_fold_sd": 0.006983,
+        "tfm_rank": 18,
+        "tfm_signed_attribution": 0.007367,
+        "univariate_auc": 0.510713
+      },
+      {
+        "block": "vehicl_powerkw",
+        "feature": "vehicl_powerkw",
+        "glm_abs_standardized": 0.110747,
+        "glm_coef_raw": -0.026648,
+        "glm_coef_standardized": -0.110747,
+        "glm_rank": 9,
+        "glm_sign_fold_agreement": 1.0,
+        "row_cap": 2000,
+        "tfm_direction": -1,
+        "tfm_direction_correlation": -0.078226,
+        "tfm_importance": 0.00072,
+        "tfm_importance_fold_sd": 0.006138,
+        "tfm_rank": 8,
+        "tfm_signed_attribution": -0.00072,
+        "univariate_auc": 0.530968
+      },
+      {
+        "block": "vehicl_region",
+        "feature": "vehicl_region",
+        "glm_abs_standardized": 0.077757,
+        "glm_coef_raw": -0.022647,
+        "glm_coef_standardized": -0.077757,
+        "glm_rank": 11,
+        "glm_sign_fold_agreement": 1.0,
+        "row_cap": 2000,
+        "tfm_direction": -1,
+        "tfm_direction_correlation": -0.118401,
+        "tfm_importance": -0.002775,
+        "tfm_importance_fold_sd": 0.027437,
+        "tfm_rank": 14,
+        "tfm_signed_attribution": 0.002775,
+        "univariate_auc": 0.507877
+      }
+    ],
+    "features_table": {
+      "row_cap": 2000,
+      "rows": [
+        {
+          "block": "block_polholder_age",
+          "feature": "polholder_age",
+          "glm_abs_standardized": 0.035948,
+          "glm_coef_raw": -0.002916,
+          "glm_coef_standardized": -0.035948,
+          "glm_rank": 15,
+          "glm_sign_fold_agreement": 1.0,
+          "row_cap": 2000,
+          "tfm_direction": -1,
+          "tfm_direction_correlation": -0.200199,
+          "tfm_importance": -0.002177,
+          "tfm_importance_fold_sd": 0.006231,
+          "tfm_rank": 12,
+          "tfm_signed_attribution": 0.002177,
+          "univariate_auc": 0.521864
+        },
+        {
+          "block": "polholder_BMCevol",
+          "feature": "polholder_BMCevol",
+          "glm_abs_standardized": 0.120064,
+          "glm_coef_raw": -0.211904,
+          "glm_coef_standardized": -0.120064,
+          "glm_rank": 8,
+          "glm_sign_fold_agreement": 1.0,
+          "row_cap": 2000,
+          "tfm_direction": -1,
+          "tfm_direction_correlation": -0.250159,
+          "tfm_importance": 0.009103,
+          "tfm_importance_fold_sd": 0.00695,
+          "tfm_rank": 1,
+          "tfm_signed_attribution": -0.009103,
+          "univariate_auc": 0.543941
+        },
+        {
+          "block": "polholder_diffdriver",
+          "feature": "polholder_diffdriver",
+          "glm_abs_standardized": 0.021632,
+          "glm_coef_raw": 0.017211,
+          "glm_coef_standardized": 0.021632,
+          "glm_rank": 18,
+          "glm_sign_fold_agreement": 0.8,
+          "row_cap": 2000,
+          "tfm_direction": 1,
+          "tfm_direction_correlation": 0.054461,
+          "tfm_importance": -0.001748,
+          "tfm_importance_fold_sd": 0.003407,
+          "tfm_rank": 11,
+          "tfm_signed_attribution": -0.001748,
+          "univariate_auc": 0.504158
+        },
+        {
+          "block": "polholder_gender",
+          "feature": "polholder_gender",
+          "glm_abs_standardized": 0.109542,
+          "glm_coef_raw": 0.229173,
+          "glm_coef_standardized": 0.109542,
+          "glm_rank": 10,
+          "glm_sign_fold_agreement": 1.0,
+          "row_cap": 2000,
+          "tfm_direction": 1,
+          "tfm_direction_correlation": 0.098472,
+          "tfm_importance": 0.003346,
+          "tfm_importance_fold_sd": 0.003729,
+          "tfm_rank": 6,
+          "tfm_signed_attribution": 0.003346,
+          "univariate_auc": 0.526322
+        },
+        {
+          "block": "polholder_job",
+          "feature": "polholder_job",
+          "glm_abs_standardized": 0.053323,
+          "glm_coef_raw": -0.108162,
+          "glm_coef_standardized": -0.053323,
+          "glm_rank": 12,
+          "glm_sign_fold_agreement": 1.0,
+          "row_cap": 2000,
+          "tfm_direction": -1,
+          "tfm_direction_correlation": -0.080625,
+          "tfm_importance": 0.000179,
+          "tfm_importance_fold_sd": 0.003794,
+          "tfm_rank": 9,
+          "tfm_signed_attribution": -0.000179,
+          "univariate_auc": 0.507848
+        },
+        {
+          "block": "block_policy_age",
+          "feature": "policy_age",
+          "glm_abs_standardized": 0.125419,
+          "glm_coef_raw": -0.039665,
+          "glm_coef_standardized": -0.125419,
+          "glm_rank": 7,
+          "glm_sign_fold_agreement": 1.0,
+          "row_cap": 2000,
+          "tfm_direction": -1,
+          "tfm_direction_correlation": -0.266109,
+          "tfm_importance": 0.000993,
+          "tfm_importance_fold_sd": 0.005382,
+          "tfm_rank": 7,
+          "tfm_signed_attribution": -0.000993,
+          "univariate_auc": 0.527168
+        },
+        {
+          "block": "policy_caruse",
+          "feature": "policy_caruse",
+          "glm_abs_standardized": 0.157453,
+          "glm_coef_raw": -0.434326,
+          "glm_coef_standardized": -0.157453,
+          "glm_rank": 4,
+          "glm_sign_fold_agreement": 1.0,
+          "row_cap": 2000,
+          "tfm_direction": -1,
+          "tfm_direction_correlation": -0.332322,
+          "tfm_importance": 0.00437,
+          "tfm_importance_fold_sd": 0.011425,
+          "tfm_rank": 4,
+          "tfm_signed_attribution": -0.00437,
+          "univariate_auc": 0.530333
+        },
+        {
+          "block": "block_policy_nbcontract",
+          "feature": "policy_nbcontract",
+          "glm_abs_standardized": 0.052915,
+          "glm_coef_raw": 0.064013,
+          "glm_coef_standardized": 0.052915,
+          "glm_rank": 13,
+          "glm_sign_fold_agreement": 1.0,
+          "row_cap": 2000,
+          "tfm_direction": 1,
+          "tfm_direction_correlation": 0.087852,
+          "tfm_importance": -0.003808,
+          "tfm_importance_fold_sd": 0.006585,
+          "tfm_rank": 15,
+          "tfm_signed_attribution": -0.003808,
+          "univariate_auc": 0.526219
+        },
+        {
+          "block": "premium",
+          "feature": "prem_final",
+          "glm_abs_standardized": 0.933317,
+          "glm_coef_raw": 0.004416,
+          "glm_coef_standardized": 0.933317,
+          "glm_rank": 1,
+          "glm_sign_fold_agreement": 1.0,
+          "row_cap": 2000,
+          "tfm_direction": 1,
+          "tfm_direction_correlation": 0.109721,
+          "tfm_importance": -0.001019,
+          "tfm_importance_fold_sd": 0.001678,
+          "tfm_rank": 10,
+          "tfm_signed_attribution": -0.001019,
+          "univariate_auc": 0.518136
+        },
+        {
+          "block": "prem_freqperyear",
+          "feature": "prem_freqperyear",
+          "glm_abs_standardized": 0.154873,
+          "glm_coef_raw": -0.120215,
+          "glm_coef_standardized": -0.154873,
+          "glm_rank": 5,
+          "glm_sign_fold_agreement": 1.0,
+          "row_cap": 2000,
+          "tfm_direction": -1,
+          "tfm_direction_correlation": -0.151337,
+          "tfm_importance": 0.004497,
+          "tfm_importance_fold_sd": 0.011243,
+          "tfm_rank": 3,
+          "tfm_signed_attribution": -0.004497,
+          "univariate_auc": 0.534198
+        },
+        {
+          "block": "premium",
+          "feature": "prem_last",
+          "glm_abs_standardized": 0.14266,
+          "glm_coef_raw": -0.000631,
+          "glm_coef_standardized": -0.14266,
+          "glm_rank": 6,
+          "glm_sign_fold_agreement": 0.8,
+          "row_cap": 2000,
+          "tfm_direction": 1,
+          "tfm_direction_correlation": 0.112373,
+          "tfm_importance": -0.004541,
+          "tfm_importance_fold_sd": 0.008084,
+          "tfm_rank": 16,
+          "tfm_signed_attribution": -0.004541,
+          "univariate_auc": 0.519717
+        },
+        {
+          "block": "premium",
+          "feature": "prem_market",
+          "glm_abs_standardized": 0.035019,
+          "glm_coef_raw": -0.000174,
+          "glm_coef_standardized": -0.035019,
+          "glm_rank": 16,
+          "glm_sign_fold_agreement": 0.6,
+          "row_cap": 2000,
+          "tfm_direction": 1,
+          "tfm_direction_correlation": 0.194938,
+          "tfm_importance": -0.006891,
+          "tfm_importance_fold_sd": 0.005348,
+          "tfm_rank": 17,
+          "tfm_signed_attribution": -0.006891,
+          "univariate_auc": 0.529064
+        },
+        {
+          "block": "premium",
+          "feature": "prem_pure",
+          "glm_abs_standardized": 0.668686,
+          "glm_coef_raw": -0.003428,
+          "glm_coef_standardized": -0.668686,
+          "glm_rank": 2,
+          "glm_sign_fold_agreement": 1.0,
+          "row_cap": 2000,
+          "tfm_direction": 1,
+          "tfm_direction_correlation": 0.09229,
+          "tfm_importance": -0.002337,
+          "tfm_importance_fold_sd": 0.004736,
+          "tfm_rank": 13,
+          "tfm_signed_attribution": -0.002337,
+          "univariate_auc": 0.515037
+        },
+        {
+          "block": "vehicle_age",
+          "feature": "vehicl_age",
+          "glm_abs_standardized": 0.030827,
+          "glm_coef_raw": -0.008612,
+          "glm_coef_standardized": -0.030827,
+          "glm_rank": 17,
+          "glm_sign_fold_agreement": 0.8,
+          "row_cap": 2000,
+          "tfm_direction": -1,
+          "tfm_direction_correlation": -0.331252,
+          "tfm_importance": 0.003587,
+          "tfm_importance_fold_sd": 0.009991,
+          "tfm_rank": 5,
+          "tfm_signed_attribution": -0.003587,
+          "univariate_auc": 0.554167
+        },
+        {
+          "block": "vehicle_age",
+          "feature": "vehicl_agepurchase",
+          "glm_abs_standardized": 0.182485,
+          "glm_coef_raw": -0.037117,
+          "glm_coef_standardized": -0.182485,
+          "glm_rank": 3,
+          "glm_sign_fold_agreement": 1.0,
+          "row_cap": 2000,
+          "tfm_direction": -1,
+          "tfm_direction_correlation": -0.163428,
+          "tfm_importance": 0.005173,
+          "tfm_importance_fold_sd": 0.006834,
+          "tfm_rank": 2,
+          "tfm_signed_attribution": -0.005173,
+          "univariate_auc": 0.53237
+        },
+        {
+          "block": "vehicl_garage",
+          "feature": "vehicl_garage",
+          "glm_abs_standardized": 0.050662,
+          "glm_coef_raw": 0.027809,
+          "glm_coef_standardized": 0.050662,
+          "glm_rank": 14,
+          "glm_sign_fold_agreement": 0.8,
+          "row_cap": 2000,
+          "tfm_direction": -1,
+          "tfm_direction_correlation": -0.012962,
+          "tfm_importance": -0.007367,
+          "tfm_importance_fold_sd": 0.006983,
+          "tfm_rank": 18,
+          "tfm_signed_attribution": 0.007367,
+          "univariate_auc": 0.510713
+        },
+        {
+          "block": "vehicl_powerkw",
+          "feature": "vehicl_powerkw",
+          "glm_abs_standardized": 0.110747,
+          "glm_coef_raw": -0.026648,
+          "glm_coef_standardized": -0.110747,
+          "glm_rank": 9,
+          "glm_sign_fold_agreement": 1.0,
+          "row_cap": 2000,
+          "tfm_direction": -1,
+          "tfm_direction_correlation": -0.078226,
+          "tfm_importance": 0.00072,
+          "tfm_importance_fold_sd": 0.006138,
+          "tfm_rank": 8,
+          "tfm_signed_attribution": -0.00072,
+          "univariate_auc": 0.530968
+        },
+        {
+          "block": "vehicl_region",
+          "feature": "vehicl_region",
+          "glm_abs_standardized": 0.077757,
+          "glm_coef_raw": -0.022647,
+          "glm_coef_standardized": -0.077757,
+          "glm_rank": 11,
+          "glm_sign_fold_agreement": 1.0,
+          "row_cap": 2000,
+          "tfm_direction": -1,
+          "tfm_direction_correlation": -0.118401,
+          "tfm_importance": -0.002775,
+          "tfm_importance_fold_sd": 0.027437,
+          "tfm_rank": 14,
+          "tfm_signed_attribution": 0.002775,
+          "univariate_auc": 0.507877
+        }
+      ]
+    },
+    "folds_table": {
+      "row_cap": 2000,
+      "rows": [
+        {
+          "fold": 0,
+          "glm_auc": 0.572901,
+          "glm_backend": "sklearn.LogisticRegression(penalty=None,lbfgs)",
+          "glm_converged": true,
+          "glm_iterations": 3496,
+          "glm_max_iter": 20000,
+          "n_test": 401,
+          "n_train": 1599,
+          "row_cap": 2000,
+          "test_index_sha256": "ad606aa2aad2a29d60e9b35a4dcfc6689bfc26889aebbf3b7c9767b36c542ff8",
+          "tfm_auc": 0.540225
+        },
+        {
+          "fold": 1,
+          "glm_auc": 0.5652,
+          "glm_backend": "sklearn.LogisticRegression(penalty=None,lbfgs)",
+          "glm_converged": true,
+          "glm_iterations": 3465,
+          "glm_max_iter": 20000,
+          "n_test": 400,
+          "n_train": 1600,
+          "row_cap": 2000,
+          "test_index_sha256": "d2b8ddeb43bab92f38cef46dcf81502de453c7f52d187069f5f19501d47e3236",
+          "tfm_auc": 0.558571
+        },
+        {
+          "fold": 2,
+          "glm_auc": 0.567111,
+          "glm_backend": "sklearn.LogisticRegression(penalty=None,lbfgs)",
+          "glm_converged": true,
+          "glm_iterations": 3461,
+          "glm_max_iter": 20000,
+          "n_test": 400,
+          "n_train": 1600,
+          "row_cap": 2000,
+          "test_index_sha256": "bac0846ae1a66596806953262098bfe85b870b18c0bf2a4725012d7adf1e794a",
+          "tfm_auc": 0.514242
+        },
+        {
+          "fold": 3,
+          "glm_auc": 0.563122,
+          "glm_backend": "sklearn.LogisticRegression(penalty=None,lbfgs)",
+          "glm_converged": true,
+          "glm_iterations": 3752,
+          "glm_max_iter": 20000,
+          "n_test": 400,
+          "n_train": 1600,
+          "row_cap": 2000,
+          "test_index_sha256": "0f645c70d443eaaa7d50b4cbdd6a020f931e42a6787996c152a71322d372e7d6",
+          "tfm_auc": 0.540761
+        },
+        {
+          "fold": 4,
+          "glm_auc": 0.601702,
+          "glm_backend": "sklearn.LogisticRegression(penalty=None,lbfgs)",
+          "glm_converged": true,
+          "glm_iterations": 3437,
+          "glm_max_iter": 20000,
+          "n_test": 399,
+          "n_train": 1601,
+          "row_cap": 2000,
+          "test_index_sha256": "926cc563c2235a81157853ad287b40d76feca74e696c20d67fc79b113ca27698",
+          "tfm_auc": 0.556344
+        }
+      ]
+    },
+    "glm": {
+      "all_folds_converged": true,
+      "backend": "sklearn.LogisticRegression(penalty=None,lbfgs)",
+      "coefficient_sign_fold_agreement": {
+        "polholder_BMCevol": 1.0,
+        "polholder_age": 1.0,
+        "polholder_diffdriver": 0.8,
+        "polholder_gender": 1.0,
+        "polholder_job": 1.0,
+        "policy_age": 1.0,
+        "policy_caruse": 1.0,
+        "policy_nbcontract": 1.0,
+        "prem_final": 1.0,
+        "prem_freqperyear": 1.0,
+        "prem_last": 0.8,
+        "prem_market": 0.6,
+        "prem_pure": 1.0,
+        "vehicl_age": 0.8,
+        "vehicl_agepurchase": 1.0,
+        "vehicl_garage": 0.8,
+        "vehicl_powerkw": 1.0,
+        "vehicl_region": 1.0
+      },
+      "coefficients_raw": {
+        "polholder_BMCevol": -0.211904,
+        "polholder_age": -0.002916,
+        "polholder_diffdriver": 0.017211,
+        "polholder_gender": 0.229173,
+        "polholder_job": -0.108162,
+        "policy_age": -0.039665,
+        "policy_caruse": -0.434326,
+        "policy_nbcontract": 0.064013,
+        "prem_final": 0.004416,
+        "prem_freqperyear": -0.120215,
+        "prem_last": -0.000631,
+        "prem_market": -0.000174,
+        "prem_pure": -0.003428,
+        "vehicl_age": -0.008612,
+        "vehicl_agepurchase": -0.037117,
+        "vehicl_garage": 0.027809,
+        "vehicl_powerkw": -0.026648,
+        "vehicl_region": -0.022647
+      },
+      "coefficients_standardized": {
+        "polholder_BMCevol": -0.120064,
+        "polholder_age": -0.035948,
+        "polholder_diffdriver": 0.021632,
+        "polholder_gender": 0.109542,
+        "polholder_job": -0.053323,
+        "policy_age": -0.125419,
+        "policy_caruse": -0.157453,
+        "policy_nbcontract": 0.052915,
+        "prem_final": 0.933317,
+        "prem_freqperyear": -0.154873,
+        "prem_last": -0.14266,
+        "prem_market": -0.035019,
+        "prem_pure": -0.668686,
+        "vehicl_age": -0.030827,
+        "vehicl_agepurchase": -0.182485,
+        "vehicl_garage": 0.050662,
+        "vehicl_powerkw": -0.110747,
+        "vehicl_region": -0.077757
+      },
+      "converged_folds": 5,
+      "estimator": "benchmark logisticglm: LogisticRegression(penalty=None, solver='lbfgs', max_iter=20000, random_state=0)",
+      "n_folds": 5,
+      "row_cap": 2000,
+      "solver_folds": [
+        {
+          "backend": "sklearn.LogisticRegression(penalty=None,lbfgs)",
+          "converged": true,
+          "fold": 0,
+          "iterations": 3496,
+          "max_iter": 20000,
+          "row_cap": 2000
+        },
+        {
+          "backend": "sklearn.LogisticRegression(penalty=None,lbfgs)",
+          "converged": true,
+          "fold": 1,
+          "iterations": 3465,
+          "max_iter": 20000,
+          "row_cap": 2000
+        },
+        {
+          "backend": "sklearn.LogisticRegression(penalty=None,lbfgs)",
+          "converged": true,
+          "fold": 2,
+          "iterations": 3461,
+          "max_iter": 20000,
+          "row_cap": 2000
+        },
+        {
+          "backend": "sklearn.LogisticRegression(penalty=None,lbfgs)",
+          "converged": true,
+          "fold": 3,
+          "iterations": 3752,
+          "max_iter": 20000,
+          "row_cap": 2000
+        },
+        {
+          "backend": "sklearn.LogisticRegression(penalty=None,lbfgs)",
+          "converged": true,
+          "fold": 4,
+          "iterations": 3437,
+          "max_iter": 20000,
+          "row_cap": 2000
+        }
+      ],
+      "test_auc_folds": [
+        0.572901,
+        0.5652,
+        0.567111,
+        0.563122,
+        0.601702
+      ],
+      "test_auc_mean": 0.574007
+    },
+    "no_token_spend": true,
+    "preprocessing": {
+      "categorical_features": [
+        "polholder_BMCevol",
+        "polholder_diffdriver",
+        "polholder_gender",
+        "polholder_job",
+        "policy_caruse",
+        "prem_freqperyear",
+        "vehicl_garage",
+        "vehicl_powerkw",
+        "vehicl_region"
+      ],
+      "n_features": 18,
+      "note": "code ordering is arbitrary for categoricals; features are identified by name and both arms share the same encoding on every fold",
+      "numeric_features": [
+        "polholder_age",
+        "policy_age",
+        "policy_nbcontract",
+        "prem_final",
+        "prem_last",
+        "prem_market",
+        "prem_pure",
+        "vehicl_age",
+        "vehicl_agepurchase"
+      ],
+      "regime": "benchmark load_Xy convention: sorted category codes, missing to 0.0",
+      "row_cap": 2000
+    },
+    "preregistration": {
+      "blocks": [
+        {
+          "block": "premium",
+          "features": [
+            "prem_final",
+            "prem_last",
+            "prem_market",
+            "prem_pure"
+          ],
+          "max_abs_correlation": 0.990542,
+          "rule": "explicitly pre-registered; near-collinear premium columns"
+        },
+        {
+          "block": "block_polholder_age",
+          "features": [
+            "polholder_age"
+          ],
+          "max_abs_correlation": null,
+          "rule": "numeric connected component at |r| >= 0.5"
+        },
+        {
+          "block": "block_policy_age",
+          "features": [
+            "policy_age"
+          ],
+          "max_abs_correlation": null,
+          "rule": "numeric connected component at |r| >= 0.5"
+        },
+        {
+          "block": "block_policy_nbcontract",
+          "features": [
+            "policy_nbcontract"
+          ],
+          "max_abs_correlation": null,
+          "rule": "numeric connected component at |r| >= 0.5"
+        },
+        {
+          "block": "vehicle_age",
+          "features": [
+            "vehicl_age",
+            "vehicl_agepurchase"
+          ],
+          "max_abs_correlation": 0.598112,
+          "rule": "numeric connected component at |r| >= 0.5"
+        },
+        {
+          "block": "polholder_BMCevol",
+          "features": [
+            "polholder_BMCevol"
+          ],
+          "max_abs_correlation": null,
+          "rule": "singleton"
+        },
+        {
+          "block": "polholder_diffdriver",
+          "features": [
+            "polholder_diffdriver"
+          ],
+          "max_abs_correlation": null,
+          "rule": "singleton"
+        },
+        {
+          "block": "polholder_gender",
+          "features": [
+            "polholder_gender"
+          ],
+          "max_abs_correlation": null,
+          "rule": "singleton"
+        },
+        {
+          "block": "polholder_job",
+          "features": [
+            "polholder_job"
+          ],
+          "max_abs_correlation": null,
+          "rule": "singleton"
+        },
+        {
+          "block": "policy_caruse",
+          "features": [
+            "policy_caruse"
+          ],
+          "max_abs_correlation": null,
+          "rule": "singleton"
+        },
+        {
+          "block": "prem_freqperyear",
+          "features": [
+            "prem_freqperyear"
+          ],
+          "max_abs_correlation": null,
+          "rule": "singleton"
+        },
+        {
+          "block": "vehicl_garage",
+          "features": [
+            "vehicl_garage"
+          ],
+          "max_abs_correlation": null,
+          "rule": "singleton"
+        },
+        {
+          "block": "vehicl_powerkw",
+          "features": [
+            "vehicl_powerkw"
+          ],
+          "max_abs_correlation": null,
+          "rule": "singleton"
+        },
+        {
+          "block": "vehicl_region",
+          "features": [
+            "vehicl_region"
+          ],
+          "max_abs_correlation": null,
+          "rule": "singleton"
+        }
+      ],
+      "correlation_matrix": {
+        "polholder_age": {
+          "polholder_age": 1.0,
+          "policy_age": 0.421679,
+          "policy_nbcontract": 0.042934,
+          "prem_final": -0.256188,
+          "prem_last": -0.270965,
+          "prem_market": -0.277137,
+          "prem_pure": -0.242393,
+          "vehicl_age": 0.082752,
+          "vehicl_agepurchase": -0.271328
+        },
+        "policy_age": {
+          "polholder_age": 0.421679,
+          "policy_age": 1.0,
+          "policy_nbcontract": 0.066282,
+          "prem_final": -0.160174,
+          "prem_last": -0.176662,
+          "prem_market": -0.324075,
+          "prem_pure": -0.151208,
+          "vehicl_age": -0.030304,
+          "vehicl_agepurchase": -0.403339
+        },
+        "policy_nbcontract": {
+          "polholder_age": 0.042934,
+          "policy_age": 0.066282,
+          "policy_nbcontract": 1.0,
+          "prem_final": -0.048249,
+          "prem_last": -0.051496,
+          "prem_market": -0.062878,
+          "prem_pure": -0.048763,
+          "vehicl_age": -0.00826,
+          "vehicl_agepurchase": -0.010617
+        },
+        "prem_final": {
+          "polholder_age": -0.256188,
+          "policy_age": -0.160174,
+          "policy_nbcontract": -0.048249,
+          "prem_final": 1.0,
+          "prem_last": 0.950642,
+          "prem_market": 0.894923,
+          "prem_pure": 0.990542,
+          "vehicl_age": -0.020797,
+          "vehicl_agepurchase": 0.331532
+        },
+        "prem_last": {
+          "polholder_age": -0.270965,
+          "policy_age": -0.176662,
+          "policy_nbcontract": -0.051496,
+          "prem_final": 0.950642,
+          "prem_last": 1.0,
+          "prem_market": 0.838543,
+          "prem_pure": 0.925565,
+          "vehicl_age": -0.022812,
+          "vehicl_agepurchase": 0.336852
+        },
+        "prem_market": {
+          "polholder_age": -0.277137,
+          "policy_age": -0.324075,
+          "policy_nbcontract": -0.062878,
+          "prem_final": 0.894923,
+          "prem_last": 0.838543,
+          "prem_market": 1.0,
+          "prem_pure": 0.89928,
+          "vehicl_age": 0.007951,
+          "vehicl_agepurchase": 0.384409
+        },
+        "prem_pure": {
+          "polholder_age": -0.242393,
+          "policy_age": -0.151208,
+          "policy_nbcontract": -0.048763,
+          "prem_final": 0.990542,
+          "prem_last": 0.925565,
+          "prem_market": 0.89928,
+          "prem_pure": 1.0,
+          "vehicl_age": -0.018167,
+          "vehicl_agepurchase": 0.325689
+        },
+        "vehicl_age": {
+          "polholder_age": 0.082752,
+          "policy_age": -0.030304,
+          "policy_nbcontract": -0.00826,
+          "prem_final": -0.020797,
+          "prem_last": -0.022812,
+          "prem_market": 0.007951,
+          "prem_pure": -0.018167,
+          "vehicl_age": 1.0,
+          "vehicl_agepurchase": 0.598112
+        },
+        "vehicl_agepurchase": {
+          "polholder_age": -0.271328,
+          "policy_age": -0.403339,
+          "policy_nbcontract": -0.010617,
+          "prem_final": 0.331532,
+          "prem_last": 0.336852,
+          "prem_market": 0.384409,
+          "prem_pure": 0.325689,
+          "vehicl_age": 0.598112,
+          "vehicl_agepurchase": 1.0
+        }
+      },
+      "correlation_rows": 23060,
+      "max_abs_feature_correlation": 0.990542,
+      "max_vif": 92.84955,
+      "max_vif_feature": "prem_final",
+      "premium_definition": {
+        "columns": [
+          "prem_final",
+          "prem_last",
+          "prem_market",
+          "prem_pure"
+        ],
+        "expected_max_vif": 92.848884,
+        "expected_prem_final_prem_pure_r": 0.990542,
+        "matrix": {
+          "prem_final": {
+            "prem_final": 1.0,
+            "prem_last": 0.950642,
+            "prem_market": 0.894923,
+            "prem_pure": 0.990542
+          },
+          "prem_last": {
+            "prem_final": 0.950642,
+            "prem_last": 1.0,
+            "prem_market": 0.838543,
+            "prem_pure": 0.925565
+          },
+          "prem_market": {
+            "prem_final": 0.894923,
+            "prem_last": 0.838543,
+            "prem_market": 1.0,
+            "prem_pure": 0.89928
+          },
+          "prem_pure": {
+            "prem_final": 0.990542,
+            "prem_last": 0.925565,
+            "prem_market": 0.89928,
+            "prem_pure": 1.0
+          }
+        },
+        "max_vif": 92.84955,
+        "max_vif_feature": "prem_final",
+        "max_vif_matches_expected": true,
+        "note": "the premium columns are near-duplicates (r=0.991) and carry the dataset's max VIF of 92.8; this block was fixed before seeing any importance",
+        "prem_final_prem_pure_r": 0.990542,
+        "premium_correlation_matches_expected": true,
+        "vif_reason": null
+      },
+      "row_cap": 2000,
+      "rule": "computed from the feature correlation matrix before any model fit; premium block explicitly named; remaining numeric features grouped at |r| >= 0.5; categoricals and ungrouped numeric features are singletons",
+      "vif_by_feature": {
+        "polholder_age": 1.341502,
+        "policy_age": 1.669673,
+        "policy_nbcontract": 1.00978,
+        "prem_final": 92.84955,
+        "prem_last": 12.27508,
+        "prem_market": 6.520467,
+        "prem_pure": 65.35744,
+        "vehicl_age": 1.942401,
+        "vehicl_agepurchase": 2.538406
+      }
+    },
+    "question": "is the TFM-vs-GLM feature disagreement a premium-block collinearity artefact or genuine rank disagreement",
+    "row_cap": 2000,
+    "subsample": {
+      "cap_rows": 2000,
+      "n_folds": 5,
+      "note": "attribution and coefficients are estimated on the fixed 2000-row eudirectlapse working set (1599 train / 401 test per fold x 5 folds, seed 42); the full 23,060-row table was not fitted",
+      "row_cap": 2000,
+      "rows_available": 23060,
+      "rows_sampled": 2000,
+      "seed": 42,
+      "subsample_index_sha256": "beffff1798eb17d76d88eb5d7cbdfbc2ba0c172f23da1e0d241507d11a72f98f",
+      "test_rows_per_fold": 401,
+      "train_rows_per_fold": 1599
+    },
+    "tfm": {
+      "importance": {
+        "polholder_BMCevol": 0.009103,
+        "polholder_age": -0.002177,
+        "polholder_diffdriver": -0.001748,
+        "polholder_gender": 0.003346,
+        "polholder_job": 0.000179,
+        "policy_age": 0.000993,
+        "policy_caruse": 0.00437,
+        "policy_nbcontract": -0.003808,
+        "prem_final": -0.001019,
+        "prem_freqperyear": 0.004497,
+        "prem_last": -0.004541,
+        "prem_market": -0.006891,
+        "prem_pure": -0.002337,
+        "vehicl_age": 0.003587,
+        "vehicl_agepurchase": 0.005173,
+        "vehicl_garage": -0.007367,
+        "vehicl_powerkw": 0.00072,
+        "vehicl_region": -0.002775
+      },
+      "importance_method": "held-out permutation importance (drop in ROC AUC)",
+      "provenance": {
+        "checkpoint": "tabpfn-v3-classifier-v3_default.ckpt",
+        "checkpoint_sha256": "d0d865d54dfbc524f5703104be90620182dca7e5fb2c16de72e9959ea18f3988",
+        "fit_mode": "fit_preprocessors",
+        "n_estimators": 1,
+        "no_hosted_call": true,
+        "package_version": "8.5.0",
+        "requested_model_path": "/Users/Scott/.cache/tabpfn/tabpfn-v3-classifier-v3_default.ckpt",
+        "resolved_version": "v3_default"
+      },
+      "reason": null,
+      "repeats": 3,
+      "row_cap": 2000,
+      "signed_direction_method": "sign of feature-prediction Spearman on held-out rows",
+      "status": "ok",
+      "test_auc_folds": [
+        0.540225,
+        0.558571,
+        0.514242,
+        0.540761,
+        0.556344
+      ],
+      "test_auc_mean": 0.542029
+    },
+    "verdict": {
+      "bar": {
+        "bar_met": false,
+        "block_spearman_min": 0.8,
+        "within_block_alpha": 0.05
+      },
+      "limitations": [
+        "all values are on the fixed 2000-row working set, not the full 23,060-row table",
+        "TFM attribution is held-out permutation importance (unsigned magnitude) paired with the sign of the feature-prediction Spearman correlation for the signed comparison",
+        "GLM magnitudes use training-SD-standardised coefficients; raw coefficients are reported as a sensitivity and their signs are identical"
+      ],
+      "opposite_sign_reportable": false,
+      "opposite_sign_top_blocks": [],
+      "reading": "block-level Spearman 0.451 is below the 0.8 bar: record genuine rank disagreement rather than a collinearity artefact",
+      "row_cap": 2000,
+      "top_blocks": [
+        "polholder_BMCevol",
+        "vehicle_age",
+        "prem_freqperyear"
+      ],
+      "verdict": "genuine_rank_disagreement",
+      "within_block_better_than_chance_blocks": [
+        "premium"
+      ]
+    }
+  },
+  "revision": {
+    "branch": "feat/800-s2-attribution-draft",
+    "commit": "ab4625f2cfd7b9a6060b95eb8aeb6015604a065a",
+    "dirty": true
+  },
+  "row_cap": 2000,
+  "run_id": "20261215T073000Z",
+  "target": "lapse"
+}

@@ -56,8 +56,9 @@ reader gets from an id to the experiment it served.
 
 | [`20261215T014609Z`](20261215T014609Z/) | [`diagnostics`](../docs/experiments/diagnostics/README.md) | eudirectlapse | 2026-12-15 | — | — |
 | [`20261215T015806Z`](20261215T015806Z/) | [`diagnostics`](../docs/experiments/diagnostics/README.md) | eudirectlapse | 2026-12-15 | — | — |
+| [`20261215T073000Z`](20261215T073000Z/) | [`diagnostics`](../docs/experiments/diagnostics/README.md) | eudirectlapse | 2026-12-15 | — | — |
 
 | [`20261121T153848Z`](20261121T153848Z/) | [`pilot2-phase2`](../docs/experiments/pilot2-phase2/README.md) | freMTPL2sev | 2026-11-21 | A_raw, B_ft3, B_ft10, B_ft30 | 2801 |
 
-**49 runs, every one assigned to a campaign.** A run with no campaign would be evidence nobody owns.
+**50 runs, every one assigned to a campaign.** A run with no campaign would be evidence nobody owns.
 
