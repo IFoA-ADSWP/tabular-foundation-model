@@ -96,8 +96,8 @@ SHA-256 and artifact path. The GLM converged on 5/5 folds. The block pre-registr
 block explicitly named; `prem_final`–`prem_pure` r = 0.990542; max VIF 92.84955 on
 `prem_final`) was computed from the correlation matrix before any attribution.
 
-**What did not run.** The environment recorded in `results/20261215T015806Z/manifest.json`
-had no local v3 checkpoint and no scientific Python stack for the TFM arm. The run therefore
+**What did not run.** The environment recorded in the earlier UNTESTED run manifest had no
+local v3 checkpoint and no scientific Python stack for the TFM arm. The run therefore
 records `tfm.status = untested` and an `UNTESTED` verdict. The bar, the falsifier and the three
 verdict branches are implemented and tested but are **not** evaluated; the script does not read
 the v2.5 D2 table as this run's attribution and no TFM number was fabricated or borrowed.
@@ -145,7 +145,7 @@ section records the corrections before the code changes.
    than chance. If the bar holds but no within-block test is possible, record `UNRESOLVED`; do not
    call it a collinearity artefact. Keep the mixed block-agreement/within-block-order branch
    documented as the outcome for a bar-met result with within-block order better than chance.
-5. **Fix the record.** Remove the ghost `20261215T014609Z` index row; keep index ordering and count
+5. **Fix the record.** Remove the ghost run row from the index; keep index ordering and count
    correct. Write repository-relative artifact and dataset paths where possible. Ensure a new run
    records a clean revision (`dirty: false`) because code is committed before the run. State the
    exact run command in the result section and mark the earlier host run superseded.
