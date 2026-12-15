@@ -118,6 +118,7 @@ recorded.
 
 ```bash
 set -a; source ~/.config/tfm/keys.env; set +a
+RUN_ID=$(date -u +%Y%m%dT%H%M%SZ)
 SSL_CERT_FILE="$(.venv/bin/python -c 'import certifi; print(certifi.where())')" \
 TABPFN_MODEL_PATH="$HOME/.cache/tabpfn/tabpfn-v3-classifier-v3_default.ckpt" \
   .venv/bin/python -u scripts/diagnostics/s2_attribution.py --run-id "$RUN_ID"
@@ -161,8 +162,9 @@ The correction must not change the pre-registered row cap, dataset hash, folds, 
 ## Result — corrected host v3 run (2026-12-15)
 
 The corrected run is recorded in `results/INDEX.md` as a `diagnostics` / `eudirectlapse` run; its
-manifest records a clean revision (`dirty: false`), the locked package pins, and repository-relative
-paths.
+manifest records a clean revision (`dirty: false`), the locked package pins (`numpy` 1.26.4,
+`pandas` 2.3.3, `scikit-learn` 1.6.1, `scipy` 1.17.1, `tabpfn` 8.5.0, `tabpfn-client` 0.3.3,
+`torch` 2.13.0), and repository-relative paths.
 
 - **Verdict: `genuine_rank_disagreement`.** Block-level Spearman is **0.2**, below the 0.8 bar.
   Top-ten Jaccard is **0.538462** against the chance baseline **0.384615** (p = 0.184218; the
