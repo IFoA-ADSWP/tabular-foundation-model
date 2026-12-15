@@ -56,8 +56,8 @@ reader gets from an id to the experiment it served.
 
 | [`20261121T153848Z`](20261121T153848Z/) | [`pilot2-phase2`](../docs/experiments/pilot2-phase2/README.md) | freMTPL2sev | 2026-11-21 | A_raw, B_ft3, B_ft10, B_ft30 | 2801 |
 | [`20261215T015806Z`](20261215T015806Z/) | [`diagnostics`](../docs/experiments/diagnostics/README.md) | eudirectlapse | 2026-12-15 | — | — |
-| [`20261215T184839Z`](20261215T184839Z/) | [`diagnostics`](../docs/experiments/diagnostics/README.md) | eudirectlapse | 2026-12-15 | — | — |
+| [`20261215T191558Z`](20261215T191558Z/) | [`diagnostics`](../docs/experiments/diagnostics/README.md) | eudirectlapse | 2026-12-15 | — | — |
 
 **49 runs, every one assigned to a campaign.** A run with no campaign would be evidence nobody owns.
-The `20261215T015806Z` directory is the preserved historical UNTESTED environment record; `20261215T184839Z` is the current S2 result.
+The `20261215T015806Z` directory is the preserved historical UNTESTED environment record; `20261215T191558Z` is the current S2 result.
 

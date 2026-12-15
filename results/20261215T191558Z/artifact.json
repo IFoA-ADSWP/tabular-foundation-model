@@ -1,6 +1,6 @@
 {
-  "command": "TABPFN_MODEL_PATH=$HOME/.cache/tabpfn/tabpfn-v3-classifier-v3_default.ckpt SSL_CERT_FILE=$HOME/projects/tabular-foundation-model-worktrees/feat-800-s2-attribution-draft/.venv/lib/python3.12/site-packages/certifi/cacert.pem python -u scripts/diagnostics/s2_attribution.py --run-id 20261215T184839Z",
-  "created_utc": "2026-12-15T19:10:06Z",
+  "command": "TABPFN_MODEL_PATH=$HOME/.cache/tabpfn/tabpfn-v3-classifier-v3_default.ckpt SSL_CERT_FILE=.venv/lib/python3.12/site-packages/certifi/cacert.pem .venv/bin/python -u scripts/diagnostics/s2_attribution.py --run-id 20261215T191558Z",
+  "created_utc": "2026-12-15T19:36:34Z",
   "dataset": "eudirectlapse",
   "diagnostic": "s2_attribution",
   "environment_pins": {
@@ -427,6 +427,7 @@
         "top_k": 10
       },
       "verdict": {
+        "actuarial_review_required": true,
         "bar": {
           "bar_met": false,
           "block_spearman_min": 0.8,
@@ -441,7 +442,7 @@
         "opposite_sign_top_blocks": [
           "vehicle"
         ],
-        "reading": "block-level Spearman 0.2 is below the 0.8 bar: record genuine rank disagreement rather than a collinearity artefact; OPPOSITE SIGN on top block(s) ['vehicle'] -- reportable",
+        "reading": "block-level Spearman 0.2 is below the 0.8 bar: record genuine rank disagreement rather than a collinearity artefact; OPPOSITE SIGN on top block(s) ['vehicle'] -- reportable and flagged for actuarial review",
         "row_cap": 2000,
         "top_blocks": [
           "vehicle",
@@ -2030,6 +2031,7 @@
       "test_auc_mean": 0.542984
     },
     "verdict": {
+      "actuarial_review_required": true,
       "bar": {
         "bar_met": false,
         "block_spearman_min": 0.8,
@@ -2044,7 +2046,7 @@
       "opposite_sign_top_blocks": [
         "vehicle"
       ],
-      "reading": "block-level Spearman 0.2 is below the 0.8 bar: record genuine rank disagreement rather than a collinearity artefact; OPPOSITE SIGN on top block(s) ['vehicle'] -- reportable",
+      "reading": "block-level Spearman 0.2 is below the 0.8 bar: record genuine rank disagreement rather than a collinearity artefact; OPPOSITE SIGN on top block(s) ['vehicle'] -- reportable and flagged for actuarial review",
       "row_cap": 2000,
       "top_blocks": [
         "vehicle",
@@ -2059,10 +2061,10 @@
   },
   "revision": {
     "branch": "feat/800-s2-attribution-draft",
-    "commit": "4038b06a41e56b2251d4e9e2bc525e9dccb3b9c4",
+    "commit": "c8f0c6d7c1d7517b959cd55286fd723db1bb52a0",
     "dirty": false
   },
   "row_cap": 2000,
-  "run_id": "20261215T184839Z",
+  "run_id": "20261215T191558Z",
   "target": "lapse"
 }

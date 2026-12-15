@@ -1,11 +1,11 @@
-# S2 attribution run — 20261215T184839Z
+# S2 attribution run — 20261215T191558Z
 
 > **Status:** run artifact. **Row cap:** every table in this run is on the fixed **2000-row** working set (1599 train / 401 test per fold, 5 folds, seed 42).
 
 - **Verdict:** `genuine_rank_disagreement`
-- **Reading:** block-level Spearman 0.2 is below the 0.8 bar: record genuine rank disagreement rather than a collinearity artefact; OPPOSITE SIGN on top block(s) ['vehicle'] -- reportable
+- **Reading:** block-level Spearman 0.2 is below the 0.8 bar: record genuine rank disagreement rather than a collinearity artefact; OPPOSITE SIGN on top block(s) ['vehicle'] -- reportable and flagged for actuarial review
 - **Dataset SHA-256:** `c05777d10cdc18f55b2562f732212ddb61d8ffe56c9403f2b352cde008098850`
-- **Artifact:** `artifact.json` (`results/20261215T184839Z/artifact.json`)
+- **Artifact:** `artifact.json` (`results/20261215T191558Z/artifact.json`)
 - **No token spend:** yes (local route only)
 
 ## Pre-registered blocks (variable roles)
@@ -78,3 +78,4 @@ _All values in this table are on the 2000-row working set._
 - TFM: `ok`
 - GLM: scikit-learn LogisticRegression(penalty=None, solver='lbfgs'); backend `sklearn.LogisticRegression(penalty=None,lbfgs)`; converged on 5/5 folds.
 - Block-level Spearman: 0.2; top-ten Jaccard: 0.538462; chance baseline: 0.384615.
+- Actuarial review required: True (top block(s): vehicle)
