@@ -102,9 +102,12 @@ SHA-256 and artifact path. The block pre-registration (premium block explicitly 
 `prem_final`–`prem_pure` r = 0.990542; max VIF 92.84955 on `prem_final`) was recorded before any
 attribution.
 
-**Earlier UNTESTED run.** The preserved earlier run was produced where the TFM arm was
-unavailable: it records `tfm.status = untested` and an `UNTESTED` verdict. Its run directory
-remains in `results/` as a record of that environment, not as this study's result.
+**Earlier UNTESTED run (historical record, kept unedited).** The preserved earlier run was
+produced where the TFM arm was unavailable: it records `tfm.status = untested` and an
+`UNTESTED` verdict. Its artifact predates the provenance fix and still stamps
+`n_estimators: 1` / `fit_mode` although no model was constructed, and its README/artifact retain
+container paths and the old wording that called it the current run artifact. It remains in
+`results/` unedited as the historical environment record, not as this study's result.
 
 **A defect that run corrected.** When the TFM arm was absent, the block table still assigned
 alphabetical `tfm_block_rank` values and marked three blocks `is_top_block: true`, which reads as
@@ -153,7 +156,9 @@ The correction must not change the pre-registered row cap, dataset hash, folds, 
 The corrected run is recorded in `results/INDEX.md` as a `diagnostics` / `eudirectlapse` run; its
 manifest records a clean revision (`dirty: false`), the locked package pins (`numpy` 1.26.4,
 `pandas` 2.3.3, `scikit-learn` 1.6.1, `scipy` 1.17.1, `tabpfn` 8.5.0, `tabpfn-client` 0.3.3,
-`torch` 2.13.0), and repository-relative paths.
+`torch` 2.13.0), repository-relative paths and the `.venv/bin/python` invocation. The manifest
+omits the `keys.env` source line because that file can hold credentials; this run made no hosted
+call.
 
 **Exact run command (locked environment, local checkpoint only; no hosted call).**
 
@@ -172,7 +177,8 @@ where `RUN_ID` is the UTC timestamp naming the run directory under `results/`.
   disagreement is not explained by the block bar).
 - **Top finding / actuarial-review flag.** The top block `vehicle` has opposite signs: TFM sign
   **+1** (magnitude **0.126716**) against GLM sign **-1** (magnitude **3.204445**). This is
-  reportable and flagged for actuarial review.
+  reportable and flagged for actuarial review; the artifact/README carry
+  `actuarial_review_required: true`.
 - TFM test AUC (five folds) is **0.542984**; GLM test AUC is **0.567932**; both arms use the
   same fixed 2,000-row working set and the shared 54-column one-hot design (63 full one-hot width).
 - Block ranks: `vehicle` 1, `policyholder` 2 (same sign), `policy` 3 (same sign), `premium` 4

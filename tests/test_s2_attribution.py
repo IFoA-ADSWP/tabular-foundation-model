@@ -208,7 +208,9 @@ def test_opposite_sign_on_a_top_block_is_reportable(s2):
     result = s2.compare_attributions(*args)
     assert "premium" in result["verdict"]["opposite_sign_top_blocks"]
     assert result["verdict"]["opposite_sign_reportable"] is True
+    assert result["verdict"]["actuarial_review_required"] is True
     assert "OPPOSITE SIGN" in result["verdict"]["reading"]
+    assert "actuarial review" in result["verdict"]["reading"]
 
 
 def _write_synthetic_csv(path, rows):
@@ -348,9 +350,9 @@ def test_glm_top_k_uses_absolute_magnitude_and_matches_feature_rank_order(s2):
 
 
 def test_dirty_status_ignores_only_the_run_directory(s2):
-    assert s2._status_is_dirty("?? results/RUN1/\n", ["results/RUN1"]) is False
-    assert s2._status_is_dirty("?? notes.txt\n?? results/RUN1/\n", ["results/RUN1"]) is True
-    assert s2._status_is_dirty(" M scripts/diagnostics/s2_attribution.py\n", ["results/RUN1"]) is True
+    assert s2.status_is_dirty("?? results/RUN1/\n", ["results/RUN1"]) is False
+    assert s2.status_is_dirty("?? notes.txt\n?? results/RUN1/\n", ["results/RUN1"]) is True
+    assert s2.status_is_dirty(" M scripts/diagnostics/s2_attribution.py\n", ["results/RUN1"]) is True
 
 
 def test_untested_provenance_does_not_claim_model_construction_fields(s2):

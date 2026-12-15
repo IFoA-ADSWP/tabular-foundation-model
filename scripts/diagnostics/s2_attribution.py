@@ -1019,7 +1019,10 @@ def compare_attributions(
             "collinearity artefact"
         )
     if opposite_top:
-        reading += f"; OPPOSITE SIGN on top block(s) {opposite_top} -- reportable"
+        reading += (
+            f"; OPPOSITE SIGN on top block(s) {opposite_top} -- reportable and flagged "
+            "for actuarial review"
+        )
 
     verdict = {
         "row_cap": SUBSAMPLE_CAP,
@@ -1033,6 +1036,7 @@ def compare_attributions(
         "top_blocks": [row["block"] for row in top_blocks],
         "opposite_sign_top_blocks": opposite_top,
         "opposite_sign_reportable": bool(opposite_top),
+        "actuarial_review_required": bool(opposite_top),
         "within_block_better_than_chance_blocks": within_better,
         "limitations": [
             f"all values are on the fixed {SUBSAMPLE_CAP}-row working set, not the full 23,060-row table",
@@ -1120,7 +1124,7 @@ def environment_pins():
     }
 
 
-def _status_is_dirty(status_text, ignored_untracked=()):
+def status_is_dirty(status_text, ignored_untracked=()):
     """True when status contains changes other than the named untracked run directory."""
     if status_text is None:
         return None
@@ -1160,7 +1164,7 @@ def git_revision(ignore_untracked=()):
     return {
         "commit": commit or None,
         "branch": branch or None,
-        "dirty": _status_is_dirty(status, ignore_untracked),
+        "dirty": status_is_dirty(status, ignore_untracked),
     }
 
 
@@ -1179,31 +1183,35 @@ def _display_path(path):
         return candidate.name
 
 
+def _display_command_path(value):
+    """Keep recorded paths short and portable: repo-relative, then $HOME-relative."""
+    text = str(value)
+    try:
+        return str(Path(text).absolute().relative_to(_REPO))
+    except ValueError:
+        pass
+    home = str(Path.home())
+    if text == home:
+        return "$HOME"
+    if text.startswith(home + os.sep):
+        return "$HOME/" + text[len(home) + 1 :]
+    return text
+
+
 def _command_string(argv):
     """Record the invocation without secrets, keeping the local env route explicit."""
     parts = []
     for key in ("TABPFN_MODEL_PATH", "SSL_CERT_FILE"):
         value = os.environ.get(key)
-        if not value:
-            continue
-        home = str(Path.home())
-        if value == home:
-            value = "$HOME"
-        elif value.startswith(home + os.sep):
-            value = "$HOME/" + value[len(home) + 1 :]
-        parts.append(f"{key}={value}")
+        if value:
+            parts.append(f"{key}={_display_command_path(value)}")
     if argv is None:
         original = list(getattr(sys, "orig_argv", []) or [])
-        if len(original) >= 2:
-            executable, rest = original[0], original[1:]
-        else:
-            executable, rest = sys.executable, [sys.argv[0], *sys.argv[1:]]
+        rest = original[1:] if len(original) >= 2 else [sys.argv[0], *sys.argv[1:]]
     else:
-        executable, rest = sys.executable, ["scripts/diagnostics/s2_attribution.py", *argv]
-    executable_path = Path(executable)
-    try:
-        executable_label = str(executable_path.absolute().relative_to(_REPO))
-    except ValueError:
+        rest = ["scripts/diagnostics/s2_attribution.py", *argv]
+    executable_label = _display_command_path(sys.executable)
+    if executable_label == sys.executable and not Path(sys.executable).is_relative_to(_REPO):
         executable_label = "python"
     parts.append(executable_label)
     parts.extend(shlex.quote(str(part)) for part in rest)
@@ -1580,6 +1588,7 @@ def run_study(
                 "top_blocks": [],
                 "opposite_sign_top_blocks": [],
                 "opposite_sign_reportable": False,
+                "actuarial_review_required": False,
                 "within_block_better_than_chance_blocks": [],
                 "limitations": [
                     f"all values are on the fixed {cap}-row working set, not the full table",
@@ -1824,6 +1833,12 @@ def write_run_artifacts(run_dir, result, *, run_id, command_argv, created_utc=No
         f"{(measurements['comparison']['top_ten_overlap'] or {}).get('jaccard')}; "
         f"chance baseline: "
         f"{(measurements['comparison']['top_ten_overlap'] or {}).get('chance_overlap_baseline')}.",
+        f"- Actuarial review required: "
+        f"{verdict.get('actuarial_review_required', False)}"
+        + (
+            f" (top block(s): {', '.join(verdict['opposite_sign_top_blocks'])})"
+            if verdict.get("opposite_sign_top_blocks") else ""
+        ),
         "",
     ]
     (run_dir / "README.md").write_text("\n".join(lines), encoding="utf-8")

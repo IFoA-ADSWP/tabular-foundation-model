@@ -59,4 +59,5 @@ reader gets from an id to the experiment it served.
 | [`20261215T184839Z`](20261215T184839Z/) | [`diagnostics`](../docs/experiments/diagnostics/README.md) | eudirectlapse | 2026-12-15 | — | — |
 
 **49 runs, every one assigned to a campaign.** A run with no campaign would be evidence nobody owns.
+The `20261215T015806Z` directory is the preserved historical UNTESTED environment record; `20261215T184839Z` is the current S2 result.
 
