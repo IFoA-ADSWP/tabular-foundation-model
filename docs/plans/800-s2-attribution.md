@@ -1,6 +1,6 @@
 # Plan — S2 signed, block-aware TFM-vs-GLM attribution comparison on `eudirectlapse` (#800)
 
-**Status:** Current — code-review corrections in progress; the prior host result is superseded (2026-12-15).
+**Status:** Current — corrected host v3 run recorded (2026-12-15).
 **Origin:** issue #800 (Study B / S2).
 **Design inputs:** `docs/experiments/diagnostics/d5_eudirectlapse_explanation.md` and
 `docs/plans/d2-feature-importance.md`. The two `docs/shared/explainability_*` documents named by
@@ -29,31 +29,38 @@ feature-level ranks or a genuine disagreement about which blocks the models rely
 - **Fixed 2,000-row working set**, stratified from the 23,060-row `eudirectlapse` table (seed
   42); five stratified folds over those rows. Every table in the artifact states the 2,000-row
   cap.
-- **TFM arm.** `v3_default` TabPFN, regenerated for this study. The v2.5 D2 table is a test
-  fixture only and is never read as this run's attribution. Attribution is held-out permutation
-  importance (drop in ROC AUC, three repeats) averaged over folds; direction is the sign of the
-  feature–prediction Spearman correlation on the held-out rows.
+- **Encoding.** The two arms share one one-hot design: categoricals are one-hot encoded with
+  the first sorted level as the reference level dropped; numeric columns are unchanged. The
+  full one-hot width is 63 columns (9 numeric + 54 levels); dropping one reference level per
+  categorical gives 54 fitted design columns. Both arms see the same design on every fold.
+- **TFM arm.** `v3_default` TabPFN, regenerated for this study from the local checkpoint. The
+  v2.5 D2 table is a test fixture only and is never read as this run's attribution. Attribution
+  is held-out permutation importance (absolute drop in ROC AUC, three repeats) summed over the
+  source feature's design columns and averaged over folds. Direction is kept separate: the sign
+  of the feature–prediction Spearman correlation on the held-out rows multiplies the absolute
+  design-column drop to form the signed attribution. Magnitude never takes a negative value.
 - **GLM arm.** The benchmark's `logisticglm` (`LogisticRegression(penalty=None, solver="lbfgs",
-  max_iter=20000, random_state=0)`) on the benchmark encoding (sorted category codes, missing
-  to 0), fitted on the same rows and folds. Every fold records its iteration count and
-  convergence. Raw coefficients and training-SD-standardised coefficients are recorded; signs
-  are identical, and standardised magnitudes are the scale-free attribution used for block
-  magnitudes (raw magnitudes are a sensitivity column).
+  max_iter=20000, random_state=0)`) on the shared one-hot design, fitted on the same rows and
+  folds. Every fold records its iteration count and convergence. Raw coefficients and
+  training-SD-standardised coefficients are recorded per feature (summed over the feature's
+  design columns); standardised absolute magnitude is the block attribution (raw magnitude is
+  a sensitivity column).
 - **No token spend.** The TFM arm is the local checkpoint route only; no hosted API call is made.
 
 ## Feature blocks — pre-registered before looking at importance
 
-Blocks are computed from the feature correlation matrix and VIF alone, before any model is
-fitted:
+Blocks are assigned from variable roles, before any model is fitted:
 
 1. The premium block is explicitly named: `prem_final`, `prem_last`, `prem_market`,
-   `prem_pure`. Its maximum pairwise |r| is 0.990542 and max VIF is 92.848884.
-2. Numeric features whose |r| >= 0.5 are grouped by connected components (this adds the
-   two-feature `vehicl_age` / `vehicl_agepurchase` block, r = 0.598112).
-3. Remaining numeric features and every categorical feature are singleton blocks.
+   `prem_pure`. Its maximum pairwise |r| is 0.990542 and max VIF is 92.84955 on `prem_final`.
+2. Remaining features are grouped by variable role: `policyholder` (`polholder_*`), `policy`
+   (`policy_age`, `policy_nbcontract`, `policy_caruse`, `prem_freqperyear`), and `vehicle`
+   (`vehicl_*`).
+3. Any unknown feature stays a singleton block.
 
-The artifact records the correlation matrix, per-feature VIF, the threshold rule, and the block
-assignment before any attribution or coefficient is added.
+The artifact records the correlation matrix, per-feature VIF, the role rule, and the block
+assignment before any attribution or coefficient is added. Correlation is used for the premium
+correlation/VIF record and within-block diagnostics, not to invent the role blocks.
 
 ## Measurements
 
@@ -85,45 +92,44 @@ No committed evidence is modified.
 - `./scripts/check.sh` (or the applicable checks in this environment) plus `ruff` and the full
   `pytest` suite where the locked environment is available.
 
-## Amendment — execution status in the offline analysis container (2026-12-15)
+## Execution amendment — host v3 run (2026-12-15)
 
-**What ran.** The pre-registration and the benchmark `logisticglm` specification
-(`penalty=None`, raised `max_iter`) on the fixed 2,000-row working set (five stratified folds,
-seed 42); because scikit-learn is absent here the fit ran through the script's pure-Python
-Newton-IRLS fallback, which solves the same unpenalised logistic MLE and records its backend.
-A new run directory under `results/` records the command, revision, environment pins, dataset
-SHA-256 and artifact path. The GLM converged on 5/5 folds. The block pre-registration (premium
-block explicitly named; `prem_final`–`prem_pure` r = 0.990542; max VIF 92.84955 on
-`prem_final`) was computed from the correlation matrix before any attribution.
+**What ran.** The corrected study ran in the repository's locked environment with the local
+`v3_default` checkpoint on the host CPU; no hosted API call was made and no token was spent. The
+GLM used the benchmark `logisticglm` specification (`penalty=None`, raised `max_iter`) on the
+shared 54-column one-hot design and converged on 5/5 folds through the scikit-learn backend. One
+run directory under `results/` records the command, clean revision, environment pins, dataset
+SHA-256 and artifact path. The block pre-registration (premium block explicitly named;
+`prem_final`–`prem_pure` r = 0.990542; max VIF 92.84955 on `prem_final`) was recorded before any
+attribution.
 
-**What did not run.** The environment recorded in the earlier UNTESTED run manifest had no
-local v3 checkpoint and no scientific Python stack for the TFM arm. The run therefore
-records `tfm.status = untested` and an `UNTESTED` verdict. The bar, the falsifier and the three
-verdict branches are implemented and tested but are **not** evaluated; the script does not read
-the v2.5 D2 table as this run's attribution and no TFM number was fabricated or borrowed.
+**Earlier UNTESTED run.** The preserved earlier run was produced where the TFM arm was
+unavailable: it records `tfm.status = untested` and an `UNTESTED` verdict. Its run directory
+remains in `results/` as a record of that environment, not as this study's result.
 
-**A defect this run corrected.** When the TFM arm was absent, the block table still assigned
+**A defect that run corrected.** When the TFM arm was absent, the block table still assigned
 alphabetical `tfm_block_rank` values and marked three blocks `is_top_block: true`, which reads as
 a ranking that was never computed. The table now leaves the rank null, sets `is_top_block` false
 and preserves the pre-registered block order; a test pins it. The manifest's `dirty` flag also
 ignores the untracked run directory the script itself creates, so a clean revision can be
 recorded.
 
-**Completion command (locked environment, local checkpoint only; no hosted call).**
+**Exact run command (locked environment, local checkpoint only; no hosted call).**
 
 ```bash
-TABPFN_MODEL_PATH=/path/to/tabpfn-v3-classifier-v3_default.ckpt \
-  .venv/bin/python scripts/diagnostics/s2_attribution.py --run-id <new-utc-run-id>
+set -a; source ~/.config/tfm/keys.env; set +a
+SSL_CERT_FILE="$(.venv/bin/python -c 'import certifi; print(certifi.where())')" \
+TABPFN_MODEL_PATH="$HOME/.cache/tabpfn/tabpfn-v3-classifier-v3_default.ckpt" \
+  .venv/bin/python -u scripts/diagnostics/s2_attribution.py --run-id "$RUN_ID"
 ```
 
-That run must leave every table at the fixed 2,000-row cap and will evaluate block-level
-Spearman, top-ten Jaccard against the chance baseline, signed agreement per top block and the
-within-block rank-agreement diagnostic.
+where `RUN_ID` is the UTC timestamp naming the run directory under `results/`. Every table in
+the run stays at the fixed 2,000-row cap.
 
-## Review correction plan (2026-12-15)
+## Review corrections applied (2026-12-15)
 
 The code review of PR #801 found four implementation defects and several record defects. This
-section records the corrections before the code changes.
+section records the corrections implemented before the final host run.
 
 1. **Use the one-hot design.** Encode categoricals as one-hot levels with one explicit reference
    level dropped per categorical; keep numeric columns unchanged. The two arms share the design.
@@ -152,9 +158,29 @@ section records the corrections before the code changes.
 
 The correction must not change the pre-registered row cap, dataset hash, folds, seed, or bar.
 
-## Superseded host v3 result (removed after review)
+## Result — corrected host v3 run (2026-12-15)
 
-The earlier host v3 run was computed before the review corrections: it used ordinal categorical
-codes and raw signed permutation values as magnitudes. It is superseded and is not part of the
-current results tree; the corrected run is recorded below when complete.
+The corrected run is recorded in `results/INDEX.md` as a `diagnostics` / `eudirectlapse` run; its
+manifest records a clean revision (`dirty: false`), the locked package pins, and repository-relative
+paths.
+
+- **Verdict: `genuine_rank_disagreement`.** Block-level Spearman is **0.2**, below the 0.8 bar.
+  Top-ten Jaccard is **0.538462** against the chance baseline **0.384615** (p = 0.184218; the
+  disagreement is not explained by the block bar).
+- TFM test AUC (five folds) is **0.542984**; GLM test AUC is **0.567932**; both arms use the
+  same fixed 2,000-row working set and the shared 54-column one-hot design (63 full one-hot width).
+- Block ranks: `vehicle` 1 (TFM magnitude 0.126716 vs GLM 3.204445; TFM sign +1 vs GLM -1 —
+  **opposite sign, reportable**), `policyholder` 2 (same sign), `policy` 3 (same sign),
+  `premium` 4 (same sign).
+- Within-block rank agreement is better than chance only in `policyholder` (one-sided exact
+  permutation p = 0.041667, Spearman 0.9); `vehicle` p = 0.066667, `policy` p = 0.166667,
+  `premium` p = 0.958333. This diagnostic does not change the verdict because the block-level bar
+  failed.
+- The result is on the fixed **2,000-row working set**, not the full 23,060-row table. TFM
+  attribution is held-out permutation importance with magnitude and sign kept separate; GLM
+  attribution uses training-SD-standardised coefficients. Raw-coefficient sensitivity and per-fold
+  convergence are in the artifact.
+
+The pre-review host run (ordinal codes, raw signed drops used as magnitudes) is superseded and was
+removed from the current results tree.
 
