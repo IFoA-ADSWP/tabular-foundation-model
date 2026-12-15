@@ -1,16 +1,16 @@
-# S2 attribution run — 20261215T173350Z
+# S2 attribution run — 20261215T184839Z
 
-> **Status:** current run artifact. **Row cap:** every table in this run is on the fixed **2000-row** working set (1599 train / 401 test per fold, 5 folds, seed 42).
+> **Status:** run artifact. **Row cap:** every table in this run is on the fixed **2000-row** working set (1599 train / 401 test per fold, 5 folds, seed 42).
 
 - **Verdict:** `genuine_rank_disagreement`
 - **Reading:** block-level Spearman 0.2 is below the 0.8 bar: record genuine rank disagreement rather than a collinearity artefact; OPPOSITE SIGN on top block(s) ['vehicle'] -- reportable
 - **Dataset SHA-256:** `c05777d10cdc18f55b2562f732212ddb61d8ffe56c9403f2b352cde008098850`
-- **Artifact:** `artifact.json` (`results/20261215T173350Z/artifact.json`)
+- **Artifact:** `artifact.json` (`results/20261215T184839Z/artifact.json`)
 - **No token spend:** yes (local route only)
 
-## Pre-registered blocks (correlation matrix)
+## Pre-registered blocks (variable roles)
 
-_All blocks below use the 2000-row cap for the attribution tables; the correlation pre-registration was measured on 23,060 rows._
+_All blocks below use the 2000-row cap for the attribution tables; blocks are assigned by variable role before fitting. The correlation matrix on 23,060 rows is retained for premium/VIF and within-block diagnostics._
 
 | block | features | size | max_abs_r | row_cap |
 | --- | --- | --- | --- | --- |
@@ -76,5 +76,5 @@ _All values in this table are on the 2000-row working set._
 ## Method notes
 
 - TFM: `ok`
-- GLM: benchmark logisticglm: LogisticRegression(penalty=None, solver='lbfgs', max_iter=20000, random_state=0); backend `sklearn.LogisticRegression(penalty=None,lbfgs)`; converged on 5/5 folds.
+- GLM: scikit-learn LogisticRegression(penalty=None, solver='lbfgs'); backend `sklearn.LogisticRegression(penalty=None,lbfgs)`; converged on 5/5 folds.
 - Block-level Spearman: 0.2; top-ten Jaccard: 0.538462; chance baseline: 0.384615.

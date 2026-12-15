@@ -1,7 +1,7 @@
 {
-  "artifact_path": "results/20261215T173350Z/artifact.json",
-  "command": "python scripts/diagnostics/s2_attribution.py --run-id 20261215T173350Z",
-  "created_utc": "2026-12-15T18:17:17Z",
+  "artifact_path": "results/20261215T184839Z/artifact.json",
+  "command": "TABPFN_MODEL_PATH=$HOME/.cache/tabpfn/tabpfn-v3-classifier-v3_default.ckpt SSL_CERT_FILE=$HOME/projects/tabular-foundation-model-worktrees/feat-800-s2-attribution-draft/.venv/lib/python3.12/site-packages/certifi/cacert.pem python -u scripts/diagnostics/s2_attribution.py --run-id 20261215T184839Z",
+  "created_utc": "2026-12-15T19:10:06Z",
   "dataset": "eudirectlapse",
   "dataset_sha256": "c05777d10cdc18f55b2562f732212ddb61d8ffe56c9403f2b352cde008098850",
   "diagnostic": "s2_attribution",
@@ -34,10 +34,10 @@
   "no_token_spend": true,
   "revision": {
     "branch": "feat/800-s2-attribution-draft",
-    "commit": "0b569aaf17a4c0f669294e62e5d0ab9ac65b0132",
+    "commit": "4038b06a41e56b2251d4e9e2bc525e9dccb3b9c4",
     "dirty": false
   },
   "row_cap": 2000,
-  "run_id": "20261215T173350Z",
+  "run_id": "20261215T184839Z",
   "status": "genuine_rank_disagreement"
 }
