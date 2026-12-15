@@ -77,7 +77,9 @@ def test_a_baseline_capture_reads_without_quantiles(tmp_path):
     run = _run(tmp_path)
 
     manifest = json.loads((run / "capture.json").read_text())
-    assert manifest["schema_version"] == 5
+    assert manifest["schema_version"] == 6
+    assert manifest["harness_version"]
+    assert manifest["harness_commit"]
     assert manifest["captures"][0]["method"] == "E_glm"
     assert manifest["captures"][0]["arm"] is None
     assert "quantiles_sha256" not in manifest["captures"][0]

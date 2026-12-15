@@ -158,8 +158,10 @@ def test_a_pilot_arm_record_declares_schema_four(mock_arm_run):
     record = _record(mock_arm_run)
 
     assert record["schema_version"] == ARM_RECORD_SCHEMA_VERSION == 4
-    # No experiment was named in this run, so the optional section is absent, not null-filled.
-    assert set(record["provenance"]) == {"dataset", "split", "model", "code"}
+    # No experiment was named in this run, so the optional experiment section is absent, not
+    # null-filled; the optional harness section is present on new records.
+    assert set(record["provenance"]) == {"dataset", "split", "model", "code", "harness"}
+    assert set(record["provenance"]["harness"]) == {"version", "commit"}
 
 
 def test_the_block_names_its_dataset_split_model_and_code(mock_arm_run):

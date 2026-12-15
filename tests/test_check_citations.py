@@ -508,6 +508,31 @@ def test_a_v5_baseline_capture_without_quantiles_passes(tmp_path):
     assert run(make_v5_repo(tmp_path)) == 0
 
 
+def make_v6_repo(tmp_path: Path) -> Path:
+    root = make_v5_repo(tmp_path)
+    manifest_path = root / "results" / RUN / "capture.json"
+    manifest = json.loads(manifest_path.read_text())
+    manifest["schema_version"] = 6
+    manifest["harness_version"] = "0.1.0"
+    manifest["harness_commit"] = "0" * 40
+    manifest_path.write_text(json.dumps(manifest))
+    return root
+
+
+def test_a_v6_capture_with_harness_identity_passes(tmp_path):
+    assert run(make_v6_repo(tmp_path)) == 0
+
+
+def test_a_v6_capture_without_harness_identity_fails(tmp_path):
+    root = make_v6_repo(tmp_path)
+    manifest_path = root / "results" / RUN / "capture.json"
+    manifest = json.loads(manifest_path.read_text())
+    del manifest["harness_version"]
+    manifest_path.write_text(json.dumps(manifest))
+
+    assert run(root) == 1
+
+
 def test_a_v5_tabpfn_capture_with_quantiles_passes(tmp_path):
     assert run(make_v5_repo(tmp_path, method="tabpfn", arm="A_raw", quantiles=True)) == 0
 

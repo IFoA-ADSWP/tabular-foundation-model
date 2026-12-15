@@ -103,7 +103,9 @@ def test_a_baseline_run_writes_a_method_record_and_no_quantiles(tmp_path):
     slot = run_dir / "freMTPL2freq" / "M_intercept" / "seed0_fold0"
 
     manifest = json.loads((run_dir / "capture.json").read_text())
-    assert manifest["schema_version"] == 5
+    assert manifest["schema_version"] == 6
+    assert manifest["harness_version"]
+    assert manifest["harness_commit"]
     assert manifest["captures"][0]["method"] == "M_intercept"
     assert manifest["captures"][0]["arm"] is None
     assert "quantiles_sha256" not in manifest["captures"][0]
@@ -164,8 +166,10 @@ def test_a_run_writes_one_capture_per_target_the_reader_accepts(tmp_path):
     assert set(runs) == {spec.name for spec in TARGETS}
     for name, run_dir in runs.items():
         manifest = json.loads((run_dir / "capture.json").read_text())
-        # v5 (#597): the method axis, with quantiles retained because TabPFN produced them.
-        assert manifest["schema_version"] == 5, name
+        # v6: v5's method axis plus harness identity, with quantiles retained for TabPFN.
+        assert manifest["schema_version"] == 6, name
+        assert manifest["harness_version"], name
+        assert manifest["harness_commit"], name
         assert {entry["method"] for entry in manifest["captures"]} == {"tabpfn"}
         verified = read_run(run_dir)
         assert len(verified.slots) == 4  # four Arms x one fold x one seed

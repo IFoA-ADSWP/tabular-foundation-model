@@ -27,7 +27,7 @@ import pandas as pd
 import metrics
 from freq_sev_data import TARGETS as FREQ_SEV_TARGETS
 from freq_sev_data import TargetSpec, load_target
-from provenance import sha256_array, sha256_file, split_section
+from provenance import harness_section, sha256_array, sha256_file, split_section
 from regression_data import RAW_DIR, group_fold_splits, load_column, sample
 from run_capture import (
     CLUSTER,
@@ -449,6 +449,7 @@ def run(
                                     seed=config.fold_seed,
                                     rule=_split_rule(config),
                                 ),
+                                "harness": harness_section(),
                             },
                         }
                         _write_slot(
