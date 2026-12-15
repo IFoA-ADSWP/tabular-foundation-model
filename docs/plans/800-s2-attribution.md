@@ -3,9 +3,8 @@
 **Status:** Current — corrected host v3 run recorded (2026-12-15).
 **Origin:** issue #800 (Study B / S2).
 **Design inputs:** `docs/experiments/diagnostics/d5_eudirectlapse_explanation.md` and
-`docs/plans/d2-feature-importance.md`. The two `docs/shared/explainability_*` documents named by
-the ticket were not present in this worktree; the pre-registered method is therefore restated
-below and in the script so the run does not depend on an absent file.
+`docs/plans/d2-feature-importance.md`. The pre-registered method is restated below and in the
+script.
 
 ## Question and pre-registered bar
 
@@ -114,18 +113,8 @@ and preserves the pre-registered block order; a test pins it. The manifest's `di
 ignores the untracked run directory the script itself creates, so a clean revision can be
 recorded.
 
-**Exact run command (locked environment, local checkpoint only; no hosted call).**
-
-```bash
-set -a; source ~/.config/tfm/keys.env; set +a
-RUN_ID=$(date -u +%Y%m%dT%H%M%SZ)
-SSL_CERT_FILE="$(.venv/bin/python -c 'import certifi; print(certifi.where())')" \
-TABPFN_MODEL_PATH="$HOME/.cache/tabpfn/tabpfn-v3-classifier-v3_default.ckpt" \
-  .venv/bin/python -u scripts/diagnostics/s2_attribution.py --run-id "$RUN_ID"
-```
-
-where `RUN_ID` is the UTC timestamp naming the run directory under `results/`. Every table in
-the run stays at the fixed 2,000-row cap.
+The exact run command is recorded in the Result section below. Every table in the run stays at
+the fixed 2,000-row cap.
 
 ## Review corrections applied (2026-12-15)
 
@@ -166,14 +155,29 @@ manifest records a clean revision (`dirty: false`), the locked package pins (`nu
 `pandas` 2.3.3, `scikit-learn` 1.6.1, `scipy` 1.17.1, `tabpfn` 8.5.0, `tabpfn-client` 0.3.3,
 `torch` 2.13.0), and repository-relative paths.
 
+**Exact run command (locked environment, local checkpoint only; no hosted call).**
+
+```bash
+set -a; source ~/.config/tfm/keys.env; set +a
+RUN_ID=$(date -u +%Y%m%dT%H%M%SZ)
+SSL_CERT_FILE="$(.venv/bin/python -c 'import certifi; print(certifi.where())')" \
+TABPFN_MODEL_PATH="$HOME/.cache/tabpfn/tabpfn-v3-classifier-v3_default.ckpt" \
+  .venv/bin/python -u scripts/diagnostics/s2_attribution.py --run-id "$RUN_ID"
+```
+
+where `RUN_ID` is the UTC timestamp naming the run directory under `results/`.
+
 - **Verdict: `genuine_rank_disagreement`.** Block-level Spearman is **0.2**, below the 0.8 bar.
   Top-ten Jaccard is **0.538462** against the chance baseline **0.384615** (p = 0.184218; the
   disagreement is not explained by the block bar).
+- **Top finding / actuarial-review flag.** The top block `vehicle` has opposite signs: TFM sign
+  **+1** (magnitude **0.126716**) against GLM sign **-1** (magnitude **3.204445**). This is
+  reportable and flagged for actuarial review.
 - TFM test AUC (five folds) is **0.542984**; GLM test AUC is **0.567932**; both arms use the
   same fixed 2,000-row working set and the shared 54-column one-hot design (63 full one-hot width).
-- Block ranks: `vehicle` 1 (TFM magnitude 0.126716 vs GLM 3.204445; TFM sign +1 vs GLM -1 —
-  **opposite sign, reportable**), `policyholder` 2 (same sign), `policy` 3 (same sign),
-  `premium` 4 (same sign).
+- Block ranks: `vehicle` 1, `policyholder` 2 (same sign), `policy` 3 (same sign), `premium` 4
+  (same sign). GLM top-ten ordering uses the same absolute standardised magnitude as the feature
+  ranks.
 - Within-block rank agreement is better than chance only in `policyholder` (one-sided exact
   permutation p = 0.041667, Spearman 0.9); `vehicle` p = 0.066667, `policy` p = 0.166667,
   `premium` p = 0.958333. This diagnostic does not change the verdict because the block-level bar
@@ -183,6 +187,7 @@ manifest records a clean revision (`dirty: false`), the locked package pins (`nu
   attribution uses training-SD-standardised coefficients. Raw-coefficient sensitivity and per-fold
   convergence are in the artifact.
 
-The pre-review host run (ordinal codes, raw signed drops used as magnitudes) is superseded and was
-removed from the current results tree.
+The preserved earlier UNTESTED run is a separate historical environment record (not this study's
+result). The superseded pre-review host run (ordinal codes, raw signed drops used as magnitudes)
+was removed from the current results tree.
 

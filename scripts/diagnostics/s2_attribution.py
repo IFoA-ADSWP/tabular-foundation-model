@@ -9,8 +9,9 @@ The question is whether D2's top-ten Jaccard of 0.54 between TabPFN and the GLM 
 collinearity artefact or a genuine disagreement about the features a model relies on. The
 premium columns (`prem_final`, `prem_last`, `prem_market`, `prem_pure`) are near-duplicates:
 `prem_final`-`prem_pure` r = 0.990542 (reported as 0.991), and D1 measured a max VIF of
-92.848884 (92.8). S2 pre-registers feature blocks from the correlation matrix before looking
-at any attribution, then compares TFM and GLM attributions at block level.
+92.848884 (92.8). S2 pre-registers feature blocks from variable roles before looking at any
+attribution (premium explicit; policyholder, policy and vehicle role blocks), then compares
+TFM and GLM attributions at block level on a shared one-hot design.
 
 Pre-registered bar and falsifier:
 
@@ -367,7 +368,7 @@ def univariate_auc(encoded, y, feature_index):
 
 
 # ---------------------------------------------------------------------------
-# Pre-registered blocks from the correlation matrix
+# Pre-registered variable-role blocks
 # ---------------------------------------------------------------------------
 def correlation_matrix(rows, numeric_features):
     columns = {
@@ -654,7 +655,7 @@ def _package_version(name):
         return None
 
 
-def tfm_provenance(model_path):
+def tfm_provenance(model_path, *, model_constructed=True):
     requested = model_path or os.environ.get("TABPFN_MODEL_PATH") or None
     label = None
     if requested:
@@ -675,8 +676,8 @@ def tfm_provenance(model_path):
         "checkpoint": Path(str(requested)).name if requested else None,
         "checkpoint_sha256": checkpoint_sha,
         "package_version": _package_version("tabpfn"),
-        "n_estimators": 1,
-        "fit_mode": "fit_preprocessors",
+        "n_estimators": 1 if model_constructed else None,
+        "fit_mode": "fit_preprocessors" if model_constructed else None,
         "no_hosted_call": True,
     }
 
@@ -954,7 +955,7 @@ def compare_attributions(
         raw_spearman = spearman(tfm_block_totals, raw_totals)
 
     tfm_order = sorted(features, key=lambda f: (-abs(tfm_importance[f]), f))
-    glm_order = sorted(features, key=lambda f: (-abs(glm_std[f]), f))
+    glm_order = sorted(features, key=lambda f: (-glm_abs[f], f))
     top_tfm = tfm_order[:TOP_K]
     top_glm = glm_order[:TOP_K]
     shared = sorted(set(top_tfm) & set(top_glm))
@@ -1119,7 +1120,23 @@ def environment_pins():
     }
 
 
-def git_revision():
+def _status_is_dirty(status_text, ignored_untracked=()):
+    """True when status contains changes other than the named untracked run directory."""
+    if status_text is None:
+        return None
+    ignored = [str(path).strip("/") for path in ignored_untracked]
+    for line in status_text.splitlines():
+        if not line.strip():
+            continue
+        if line.startswith("?? ") and ignored:
+            raw = line[3:].strip().strip('"').rstrip("/")
+            if any(raw == path or raw.startswith(path + "/") for path in ignored):
+                continue
+        return True
+    return False
+
+
+def git_revision(ignore_untracked=()):
     def run(*args):
         try:
             completed = subprocess.run(
@@ -1137,13 +1154,13 @@ def git_revision():
 
     commit = run("rev-parse", "HEAD")
     branch = run("rev-parse", "--abbrev-ref", "HEAD")
-    # The run directory this script just created is untracked by construction; counting it as
-    # dirt would make every record unable to state the clean revision that produced it.
-    status = run("status", "--porcelain", "--untracked-files=no")
+    # Only the run directory this script creates is ignored; any other untracked work keeps the
+    # record dirty, so a manifest cannot claim a clean revision beside unrelated scratch files.
+    status = run("status", "--porcelain")
     return {
         "commit": commit or None,
         "branch": branch or None,
-        "dirty": bool(status) if status is not None else None,
+        "dirty": _status_is_dirty(status, ignore_untracked),
     }
 
 
@@ -1162,6 +1179,37 @@ def _display_path(path):
         return candidate.name
 
 
+def _command_string(argv):
+    """Record the invocation without secrets, keeping the local env route explicit."""
+    parts = []
+    for key in ("TABPFN_MODEL_PATH", "SSL_CERT_FILE"):
+        value = os.environ.get(key)
+        if not value:
+            continue
+        home = str(Path.home())
+        if value == home:
+            value = "$HOME"
+        elif value.startswith(home + os.sep):
+            value = "$HOME/" + value[len(home) + 1 :]
+        parts.append(f"{key}={value}")
+    if argv is None:
+        original = list(getattr(sys, "orig_argv", []) or [])
+        if len(original) >= 2:
+            executable, rest = original[0], original[1:]
+        else:
+            executable, rest = sys.executable, [sys.argv[0], *sys.argv[1:]]
+    else:
+        executable, rest = sys.executable, ["scripts/diagnostics/s2_attribution.py", *argv]
+    executable_path = Path(executable)
+    try:
+        executable_label = str(executable_path.absolute().relative_to(_REPO))
+    except ValueError:
+        executable_label = "python"
+    parts.append(executable_label)
+    parts.extend(shlex.quote(str(part)) for part in rest)
+    return " ".join(parts)
+
+
 def run_study(
     *,
     data_path=DATA_FILE,
@@ -1175,6 +1223,7 @@ def run_study(
 ):
     """Run both arms on the fixed 2,000-row working set and return the measurements."""
     data = load_dataset(data_path, TARGET)
+    dataset_name = Path(data_path).stem or DATASET
     features = data["feature_names"]
     design_columns = data["design_columns"]
     feature_design_indices = data["feature_design_indices"]
@@ -1401,7 +1450,10 @@ def run_study(
         "row_cap": cap,
         "status": tfm_status,
         "reason": tfm_reason,
-        "provenance": tfm_provenance(model_path),
+        "provenance": tfm_provenance(
+            model_path,
+            model_constructed=(tfm_status == "ok" and tfm_builder is None),
+        ),
         "importance_method": (
             "held-out permutation importance (sum of absolute drops in ROC AUC over the "
             "feature's one-hot design columns)"
@@ -1430,13 +1482,27 @@ def run_study(
         ),
     }
 
+    glm_backends = sorted(
+        {fit.get("backend") for fit in glm_fold_fits if fit.get("backend")}
+    )
+    if glm_backends == ["pure-python-newton-irls"]:
+        glm_estimator_used = "pure-python Newton-IRLS unpenalised logistic MLE"
+    elif glm_backends == ["sklearn.LogisticRegression(penalty=None,lbfgs)"]:
+        glm_estimator_used = "scikit-learn LogisticRegression(penalty=None, solver='lbfgs')"
+    else:
+        glm_estimator_used = ", ".join(glm_backends) or None
+
     glm_block = {
         "row_cap": cap,
         "estimator": (
             "benchmark logisticglm: LogisticRegression(penalty=None, solver='lbfgs', "
             f"max_iter={GLM_MAX_ITER}, random_state=0)"
         ),
-        "backend": glm_fold_fits[0].get("backend") if glm_fold_fits else None,
+        "estimator_used": glm_estimator_used,
+        "backend": (
+            glm_backends[0] if len(glm_backends) == 1 else (glm_backends or None)
+        ),
+        "backends": glm_backends,
         "all_folds_converged": bool(all(fit.get("converged") for fit in glm_fold_fits)),
         "converged_folds": sum(1 for fit in glm_fold_fits if fit.get("converged")),
         "n_folds": len(glm_fold_fits),
@@ -1529,7 +1595,7 @@ def run_study(
             "genuine rank disagreement"
         ),
         "dataset": {
-            "name": DATASET,
+            "name": dataset_name,
             "target": TARGET,
             "path": _display_path(data_path),
             "sha256": _sha256_file(data_path),
@@ -1573,7 +1639,7 @@ def run_study(
         "fold_rows": fold_rows,
         "artifact": {
             "diagnostic": DIAGNOSTIC,
-            "dataset": DATASET,
+            "dataset": dataset_name,
             "target": TARGET,
             "row_cap": cap,
             "measurements": measurements,
@@ -1628,12 +1694,18 @@ def write_run_artifacts(run_dir, result, *, run_id, command_argv, created_utc=No
         raise SystemExit(f"refusing to overwrite an existing run directory: {run_dir}")
     run_dir.mkdir(parents=True)
     created_utc = created_utc or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    try:
+        ignore_untracked = [
+            run_dir.resolve().relative_to(_REPO.resolve()).as_posix()
+        ]
+    except ValueError:
+        ignore_untracked = []
     artifact = {
         **result["artifact"],
         "run_id": run_id,
         "created_utc": created_utc,
         "command": command_argv,
-        "revision": git_revision(),
+        "revision": git_revision(ignore_untracked=ignore_untracked),
         "environment_pins": environment_pins(),
     }
     artifact_path = run_dir / "artifact.json"
@@ -1688,7 +1760,7 @@ def write_run_artifacts(run_dir, result, *, run_id, command_argv, created_utc=No
     lines = [
         f"# S2 attribution run — {run_id}",
         "",
-        f"> **Status:** current run artifact. {cap_line}",
+        f"> **Status:** run artifact. {cap_line}",
         "",
         f"- **Verdict:** `{verdict['verdict']}`",
         f"- **Reading:** {verdict['reading']}",
@@ -1696,10 +1768,12 @@ def write_run_artifacts(run_dir, result, *, run_id, command_argv, created_utc=No
         f"- **Artifact:** `artifact.json` (`{_display_path(artifact_path)}`)",
         "- **No token spend:** yes (local route only)",
         "",
-        "## Pre-registered blocks (correlation matrix)",
+        "## Pre-registered blocks (variable roles)",
         "",
         f"_All blocks below use the {measurements['row_cap']}-row cap for the attribution tables; "
-        f"the correlation pre-registration was measured on {measurements['dataset']['rows']:,} rows._",
+        f"blocks are assigned by variable role before fitting. The correlation matrix on "
+        f"{measurements['dataset']['rows']:,} rows is retained for premium/VIF and within-block "
+        f"diagnostics._",
         "",
         _markdown_table(
             [
@@ -1742,8 +1816,8 @@ def write_run_artifacts(run_dir, result, *, run_id, command_argv, created_utc=No
         "",
         f"- TFM: `{measurements['tfm']['status']}`"
         + (f" — {measurements['tfm']['reason']}" if measurements["tfm"].get("reason") else ""),
-        f"- GLM: {measurements['glm']['estimator']}; backend "
-        f"`{measurements['glm']['backend']}`; converged on "
+        f"- GLM: {measurements['glm'].get('estimator_used') or measurements['glm']['estimator']}; "
+        f"backend `{measurements['glm']['backend']}`; converged on "
         f"{measurements['glm']['converged_folds']}/{measurements['glm']['n_folds']} folds.",
         f"- Block-level Spearman: {measurements['comparison']['block_spearman']}; "
         f"top-ten Jaccard: "
@@ -1769,9 +1843,7 @@ def main(argv=None, *, root=None, tfm_builder=None, glm_fitter=None):
     if args.seed != DEFAULT_SEED:
         raise SystemExit(f"the pre-registered working-set seed is {DEFAULT_SEED}")
     run_id = args.run_id or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    command_argv = ["python", "scripts/diagnostics/s2_attribution.py"] + list(
-        sys.argv[1:] if argv is None else (argv or [])
-    )
+    command_argv = _command_string(argv)
     result = run_study(
         data_path=args.data,
         seed=args.seed,
@@ -1785,7 +1857,7 @@ def main(argv=None, *, root=None, tfm_builder=None, glm_fitter=None):
         run_root / run_id,
         result,
         run_id=run_id,
-        command_argv=" ".join(shlex.quote(part) for part in command_argv),
+        command_argv=command_argv,
     )
     verdict = result["measurements"]["verdict"]
     print(f"{DIAGNOSTIC}: {artifact_path}")

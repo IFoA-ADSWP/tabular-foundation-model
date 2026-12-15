@@ -320,3 +320,40 @@ def test_unresolved_when_block_bar_holds_but_no_multi_feature_block_can_be_teste
     assert result["block_spearman"] == pytest.approx(1.0)
     assert result["verdict"]["verdict"] == "UNRESOLVED"
     assert "collinearity artefact" not in result["verdict"]["verdict"]
+
+
+def test_glm_top_k_uses_absolute_magnitude_and_matches_feature_rank_order(s2):
+    blocks = [
+        {"block": "a", "features": ["a1", "a2"], "rule": "role"},
+        {"block": "b", "features": ["b1"], "rule": "singleton"},
+    ]
+    features = ["a1", "a2", "b1"]
+    tfm_importance = {"a1": 1.0, "a2": 0.0, "b1": 2.0}
+    tfm_direction = {"a1": 1, "a2": 1, "b1": 1}
+    # Per-feature signed sums and absolute magnitudes diverge for multi-column features.
+    glm_signed = {"a1": 0.6, "a2": -0.5, "b1": 0.55}
+    glm_abs = {"a1": 1.1, "a2": 1.0, "b1": 0.55}
+    result = s2.compare_attributions(
+        blocks,
+        features,
+        tfm_importance,
+        tfm_direction,
+        glm_signed,
+        glm_signed,
+        tfm_signed={f: tfm_direction[f] * tfm_importance[f] for f in features},
+        glm_abs_standardized=glm_abs,
+    )
+    assert result["top_ten_overlap"]["glm_top_k"] == ["a1", "a2", "b1"]
+    assert result["blocks"][0]["tfm_block_rank"] == 1
+
+
+def test_dirty_status_ignores_only_the_run_directory(s2):
+    assert s2._status_is_dirty("?? results/RUN1/\n", ["results/RUN1"]) is False
+    assert s2._status_is_dirty("?? notes.txt\n?? results/RUN1/\n", ["results/RUN1"]) is True
+    assert s2._status_is_dirty(" M scripts/diagnostics/s2_attribution.py\n", ["results/RUN1"]) is True
+
+
+def test_untested_provenance_does_not_claim_model_construction_fields(s2):
+    provenance = s2.tfm_provenance(None, model_constructed=False)
+    assert provenance["n_estimators"] is None
+    assert provenance["fit_mode"] is None
