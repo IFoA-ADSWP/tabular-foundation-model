@@ -17,12 +17,13 @@ since merged, and the pull request that merged it is the record of what happened
 the fact: a plan that says proposed stays that way unless its author amends it, because rewriting the status
 of a plan after the data would make the trail say something it did not.
 
-## Current, agreed or implemented — 96 plans
+## Current, agreed or implemented — 97 plans
 
 Newest first, by ticket number where the filename carries one.
 
 | Plan | What it settles |
 | --- | --- |
+| [`800-s2-attribution.md`](800-s2-attribution.md) | S2 block-aware TFM-vs-GLM attribution study (#800) |
 | [`v4-drift-retest.md`](v4-drift-retest.md) | prepare the TabPFN v4 version-drift re-test (#775) |
 | [`746-front-doors.md`](746-front-doors.md) | the fine-tuning front doors state what is current (#746) |
 | [`insurance-data-scarcity.md`](insurance-data-scarcity.md) | a scoping note on where insurance data is scarce (#716 follow-on) |
