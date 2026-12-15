@@ -7,6 +7,10 @@ scipy>=1.10,<2
 # Dataset prep (scripts/infra/download_datasets.py, prepare_insurance_datasets.py)
 pyreadr>=0.5,<0.6
 
+# Shared evidence kernel (public MIT repo; pinned release tag; local checkouts may set
+# TFM_HARNESS_PATH to use an editable checkout instead).
+tfm-harness @ git+https://github.com/IFoA-ADSWP/tfm-harness.git@v0.1.1
+
 # TabPFN and extensions
 tabpfn==8.5.0          # v3_default; the v2-era path uses requirements-legacy.txt
 tabpfn-client==0.3.3   # every benchmark verdict is stamped to 0.3.3 (see notebooks/reproducibility/README.md)

@@ -25,6 +25,7 @@ Newest first, by ticket number where the filename carries one.
 | --- | --- |
 | [`800-s2-attribution.md`](800-s2-attribution.md) | S2 block-aware TFM-vs-GLM attribution study (#800) |
 | [`v4-drift-retest.md`](v4-drift-retest.md) | prepare the TabPFN v4 version-drift re-test (#775) |
+| [`tfm-harness-adoption.md`](tfm-harness-adoption.md) | adopt pinned tfm-harness as the shared evidence kernel |
 | [`746-front-doors.md`](746-front-doors.md) | the fine-tuning front doors state what is current (#746) |
 | [`insurance-data-scarcity.md`](insurance-data-scarcity.md) | a scoping note on where insurance data is scarce (#716 follow-on) |
 | [`708-checks.md`](708-checks.md) | the three mechanical checks: version, chunk pacing, affordance (#708) |

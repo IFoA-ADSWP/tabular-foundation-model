@@ -18,9 +18,16 @@ This repo contains experiments by the **IFoA Actuarial Data Science Working Part
 Build the environment from the lock, and prove it before anything else:
 
 ```bash
-./scripts/bootstrap_dev.sh          # creates .venv from requirements.lock and asserts the pins
+./scripts/bootstrap_dev.sh  # or TFM_HARNESS_PATH=../tfm-harness
 .venv/bin/pytest tests/ -q          # the canonical test command
 ```
+
+The bootstrap also installs the pinned shared evidence kernel
+[`IFoA-ADSWP/tfm-harness`](https://github.com/IFoA-ADSWP/tfm-harness) at tag `v0.1.1` (public
+MIT repo; no token needed). The `src/` modules for provenance, capture,
+rescore, metrics and model version are compatibility shims over that package; new records carry
+`provenance.harness`, and new method-axis captures are schema v6 with `harness_version` and
+`harness_commit`.
 
 `requirements.txt` is the loose floor that `requirements.lock` is compiled from — do not install it directly.
 `requirements-legacy.txt` is the v2-era path for `scripts/legacy_finetuning/` only.

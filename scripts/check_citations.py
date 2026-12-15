@@ -12,7 +12,9 @@ capture additionally owes `weights_sha256` and `cluster_sha256` on every severit
 is refused if a frequency entry carries them. A `schema_version: 5` capture adds the method axis
 (#597): every entry and record names its `method`, `quantiles` is required exactly when the record
 declares `quantile_levels`, and a non-TabPFN method owes an interpreter and a library version
-instead of TabPFN's checkpoint. A version this gate does not know is refused, not guessed. Ids
+instead of TabPFN's checkpoint. A `schema_version: 6` capture adds top-level `harness_version`
+and `harness_commit`; its per-entry rules are v5's, and missing harness identity is refused. A
+version this gate does not know is refused, not guessed. Ids
 predating the rule live in `docs/analyses/legacy_citations.txt`; that file is append-only and may
 not gain an id from after the rule date.
 
@@ -285,10 +287,10 @@ def check_run_dir(run_dir: Path, run_id: str) -> list[str]:
         return [f"{run_id}: capture.json is not valid JSON ({exc})"]
 
     version = manifest.get("schema_version")
-    if version not in (1, 2, 3, 4, 5):
+    if version not in (1, 2, 3, 4, 5, 6):
         return [
             f"{run_id}: capture.json schema_version {version!r} "
-            "is not 1, 2, 3, 4 or 5"
+            "is not 1, 2, 3, 4, 5 or 6"
         ]
 
     entries = {
@@ -297,6 +299,10 @@ def check_run_dir(run_dir: Path, run_id: str) -> list[str]:
     }
     expected = expected_entries(run_dir)
     problems: list[str] = []
+    if version == 6 and not (manifest.get("harness_version") and manifest.get("harness_commit")):
+        problems.append(
+            f"{run_id}: capture.json schema_version 6 has no harness_version/harness_commit"
+        )
     for exp in sorted(
         expected,
         key=lambda e: (e.method or "", e.arm or "", e.seed, -1 if e.fold is None else e.fold),
@@ -314,14 +320,14 @@ def check_run_dir(run_dir: Path, run_id: str) -> list[str]:
                 f"{run_id}: {_where(exp)} "
                 f"was not retained ({reason})"
             )
-        if version in (3, 4, 5):
+        if version in (3, 4, 5, 6):
             problems.extend(
                 _array_problems(run_id, exp, entry, manifest.get("dataset"), version)
             )
             problems.extend(_record_problems(run_id, exp, entry, version))
-        if version in (4, 5):
+        if version in (4, 5, 6):
             problems.extend(_weight_problems(run_id, exp, entry, version))
-        if version in (2, 3, 4, 5):
+        if version in (2, 3, 4, 5, 6):
             # v3 is a superset of v2, v4 of v3 and v5 of v4: the environment fields are still
             # required, with the method axis deciding which ones.
             problems.extend(_environment_problems(run_id, exp, entry, version))

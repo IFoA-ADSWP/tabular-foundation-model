@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Build the local environment from requirements.lock, and prove it matches (#530).
 #
-#   ./scripts/bootstrap_dev.sh              # create or refresh .venv
+#   ./scripts/bootstrap_dev.sh              # creates/refreshes .venv (installs pinned tag)
+#   TFM_HARNESS_PATH=../tfm-harness ./scripts/bootstrap_dev.sh  # local harness checkout (dev)
 #   VENV=/tmp/env ./scripts/bootstrap_dev.sh   # a named environment instead
 #   ./scripts/bootstrap_dev.sh --recreate   # delete and rebuild
 #
@@ -61,17 +62,30 @@ if [ ! -d "$VENV" ]; then
   "$PYTHON" -m venv "$VENV"
 fi
 
+HARNESS_VERSION="0.1.1"
+
+# requirements.lock pins the public dependency set; tfm-harness is installed separately
+# above the lock at the tag pinned in requirements.txt.
 echo "== installing requirements.lock (downloads torch and the TabPFN wheel once)"
 "$VENV/bin/python" -m pip install --quiet --upgrade pip
 "$VENV/bin/python" -m pip install --quiet -r requirements.lock
 "$VENV/bin/python" -m pip install --quiet pytest
 
+echo "== installing tfm-harness @ v${HARNESS_VERSION}"
+if [ -n "${TFM_HARNESS_PATH:-}" ]; then
+  "$VENV/bin/python" -m pip install --quiet -e "$TFM_HARNESS_PATH"
+else
+  "$VENV/bin/python" -m pip install --quiet \
+    "tfm-harness @ git+https://github.com/IFoA-ADSWP/tfm-harness.git@v${HARNESS_VERSION}"
+fi
+
 echo "== asserting the interpreter and the pins"
-"$VENV/bin/python" - "$REPO_ROOT/requirements.lock" <<'PY'
+"$VENV/bin/python" - "$REPO_ROOT/requirements.lock" "$HARNESS_VERSION" <<'PY'
 import re
 import sys
 from importlib.metadata import PackageNotFoundError, version
 
+harness_version = sys.argv[2]
 if sys.version_info[:2] != (3, 12):
     raise SystemExit(
         f"error: {sys.version.split()[0]} in the venv; this repository is tested on 3.12 "
@@ -87,6 +101,14 @@ with open(sys.argv[1], encoding="utf-8") as handle:
 
 required = ("tabpfn", "numpy", "pandas", "scipy", "scikit-learn")
 problems = []
+try:
+    installed_harness = version("tfm-harness")
+except PackageNotFoundError:
+    installed_harness = None
+if installed_harness != harness_version:
+    problems.append(
+        f"tfm-harness: want {harness_version}, installed {installed_harness}"
+    )
 for name in required:
     want = pins.get(name)
     try:

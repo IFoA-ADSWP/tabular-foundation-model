@@ -128,7 +128,7 @@ block, and the block is what has to agree across producers.
   `split_fingerprint` keys stay, holding the same objects the block holds, so a script that read
   either object keeps working. Inside `dataset_fingerprint`, `target_col` is renamed to `target`
   and `drop` is added, so a script that keyed on `target_col` breaks — the two in-tree readers
-  that did (`tests/test_provenance.py`, `tests/test_pilot2_prerequisites.py`) are updated in the
+  that did (the provenance tests, now in `tfm-harness`, and `tests/test_pilot2_prerequisites.py`) are updated in the
   same change, and this is a rename, not a compatibility promise. `analyse_pilot.py` reads only
   `status` and `effective_config`, so it is unaffected.
 - **The model version is a declaration, not an observation.** `run_pilot` constructs
