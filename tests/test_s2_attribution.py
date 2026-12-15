@@ -83,7 +83,7 @@ def test_folds_cover_each_working_row_once(s2):
         assert set(train) | set(test) == set(indices)
 
 
-def test_premium_block_is_explicit_and_vehicle_age_is_discovered(s2):
+def test_premium_block_is_explicit_and_vehicle_role_is_discovered(s2):
     rows = _synthetic_rows()
     features = list(rows[0])
     features.remove("lapse")
@@ -91,8 +91,34 @@ def test_premium_block_is_explicit_and_vehicle_age_is_discovered(s2):
     prereg = s2.preregister_blocks(features, numeric, rows)
     blocks = {block["block"]: block["features"] for block in prereg["blocks"]}
     assert blocks["premium"] == list(s2.PREMIUM_COLUMNS)
-    assert blocks["vehicle_age"] == ["vehicl_age", "vehicl_agepurchase"]
+    assert blocks["vehicle"] == ["vehicl_age", "vehicl_agepurchase"]
     assert prereg["premium_definition"]["prem_final_prem_pure_r"] is not None
+
+
+def test_real_blocks_use_the_dataset_role_groups(s2):
+    data = s2.load_dataset()
+    prereg = s2.preregister_blocks(
+        data["feature_names"], data["numeric_features"], data["raw_rows"]
+    )
+    blocks = {block["block"]: block["features"] for block in prereg["blocks"]}
+    assert set(blocks) == {"premium", "policyholder", "policy", "vehicle"}
+    assert blocks["premium"] == list(s2.PREMIUM_COLUMNS)
+    assert "polholder_diffdriver" in blocks["policyholder"]
+    assert "prem_freqperyear" in blocks["policy"]
+    assert "vehicl_region" in blocks["vehicle"]
+
+
+def test_load_dataset_builds_one_hot_design_and_records_reference_levels(s2):
+    data = s2.load_dataset()
+    assert data["one_hot_width"] == 63
+    assert len(data["feature_names"]) == 18
+    assert len(data["design_columns"]) == 54
+    assert len(data["encoded"][0]) == 54
+    assert len(data["reference_levels"]) == 9
+    prem_final_index = data["feature_design_indices"]["prem_final"][0]
+    assert data["design_columns"][prem_final_index] == "prem_final"
+    assert len(data["feature_design_indices"]["polholder_gender"]) == 1
+    assert len(data["feature_design_indices"]["vehicl_region"]) == 13
 
 
 def test_premium_real_correlation_and_vif_are_the_named_values(s2):
@@ -263,3 +289,34 @@ def test_run_without_tfm_records_untested_and_no_top_blocks(s2, tmp_path):
     assert all(row["tfm_importance"] is None for row in measurements["features_table"]["rows"])
     assert all(row["tfm_block_rank"] is None for row in measurements["blocks_table"]["rows"])
     assert all(row["is_top_block"] is False for row in measurements["blocks_table"]["rows"])
+
+
+def test_block_magnitude_uses_absolute_importance_and_signed_direction(s2):
+    blocks = [
+        {"block": "premium", "features": ["p1", "p2"], "rule": "explicit"},
+        {"block": "other", "features": ["o1"], "rule": "singleton"},
+    ]
+    tfm_importance = {"p1": -0.4, "p2": 0.1, "o1": 0.05}
+    tfm_direction = {"p1": 1, "p2": -1, "o1": 1}
+    glm_abs = {"p1": 0.2, "p2": 0.3, "o1": 0.05}
+    glm_signed = {"p1": 0.2, "p2": 0.3, "o1": 0.05}
+    rows = s2.evaluate_blocks(blocks, tfm_importance, glm_abs, tfm_direction, glm_signed)
+    premium = next(row for row in rows if row["block"] == "premium")
+    assert premium["tfm_importance_total"] == pytest.approx(0.5)
+    assert premium["tfm_signed_total"] == pytest.approx(0.3)
+    assert premium["tfm_sign"] == 1
+    assert premium["tfm_block_rank"] == 1
+
+
+def test_unresolved_when_block_bar_holds_but_no_multi_feature_block_can_be_tested(s2):
+    blocks = [
+        {"block": name, "features": [name], "rule": "singleton"}
+        for name in ("a", "b", "c", "d")
+    ]
+    result = s2.compare_attributions(
+        blocks, ["a", "b", "c", "d"], [4.0, 3.0, 2.0, 1.0], [1, 1, 1, 1],
+        [4.0, 3.0, 2.0, 1.0], [4.0, 3.0, 2.0, 1.0],
+    )
+    assert result["block_spearman"] == pytest.approx(1.0)
+    assert result["verdict"]["verdict"] == "UNRESOLVED"
+    assert "collinearity artefact" not in result["verdict"]["verdict"]

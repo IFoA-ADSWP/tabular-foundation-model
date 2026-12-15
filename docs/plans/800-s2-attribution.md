@@ -1,6 +1,6 @@
 # Plan — S2 signed, block-aware TFM-vs-GLM attribution comparison on `eudirectlapse` (#800)
 
-**Status:** Current — pre-registration and GLM arm executed; TFM arm blocked in the offline container (2026-12-15).
+**Status:** Current — code-review corrections in progress; the prior host result is superseded (2026-12-15).
 **Origin:** issue #800 (Study B / S2).
 **Design inputs:** `docs/experiments/diagnostics/d5_eudirectlapse_explanation.md` and
 `docs/plans/d2-feature-importance.md`. The two `docs/shared/explainability_*` documents named by
@@ -96,12 +96,11 @@ SHA-256 and artifact path. The GLM converged on 5/5 folds. The block pre-registr
 block explicitly named; `prem_final`–`prem_pure` r = 0.990542; max VIF 92.84955 on
 `prem_final`) was computed from the correlation matrix before any attribution.
 
-**What did not run.** The `v3_default` TFM arm could not be regenerated in this container: it
-has no NumPy, pandas, scikit-learn, SciPy, torch or `tabpfn`, no network egress (PyPI, GitHub
-and Debian mirrors time out), and no local v3 checkpoint. The run therefore records
-`tfm.status = untested` and an `UNTESTED` verdict. The bar, the falsifier and the three verdict
-branches are implemented and tested but are **not** evaluated; the v2.5 D2 table was not read as
-this run's attribution and no TFM number was fabricated or borrowed.
+**What did not run.** The environment recorded in `results/20261215T015806Z/manifest.json`
+had no local v3 checkpoint and no scientific Python stack for the TFM arm. The run therefore
+records `tfm.status = untested` and an `UNTESTED` verdict. The bar, the falsifier and the three
+verdict branches are implemented and tested but are **not** evaluated; the script does not read
+the v2.5 D2 table as this run's attribution and no TFM number was fabricated or borrowed.
 
 **A defect this run corrected.** When the TFM arm was absent, the block table still assigned
 alphabetical `tfm_block_rank` values and marked three blocks `is_top_block: true`, which reads as
@@ -119,26 +118,43 @@ TABPFN_MODEL_PATH=/path/to/tabpfn-v3-classifier-v3_default.ckpt \
 
 That run must leave every table at the fixed 2,000-row cap and will evaluate block-level
 Spearman, top-ten Jaccard against the chance baseline, signed agreement per top block and the
-within-block rank-agreement diagnostic. The two `docs/shared/explainability_*` documents named
-by #800 are absent from this worktree; the method is restated here and in the script so the run
-does not depend on an absent file.
+within-block rank-agreement diagnostic.
 
-## Result — completed host v3 run (2026-12-15)
+## Review correction plan (2026-12-15)
 
-The local v3 checkpoint ran on the host with the locked environment. The new run is listed in
-`results/INDEX.md` and retains the earlier `UNTESTED` run as its own record.
+The code review of PR #801 found four implementation defects and several record defects. This
+section records the corrections before the code changes.
 
-- **Verdict: `genuine_rank_disagreement`.** Block-level Spearman is **0.450549**, below the 0.8
-  bar. Top-ten Jaccard is **0.666667** against the chance baseline **0.384615**.
-- TFM test AUC (five folds) is **0.542029**; GLM test AUC is **0.574007**; both arms use the
-  same fixed 2,000-row working set.
-- Top TFM blocks are `polholder_BMCevol`, `vehicle_age` and `prem_freqperyear`; all three agree
-  in sign with the GLM. No top block has an opposite sign.
-- The premium block ranks **14th** for the TFM and **1st** for the GLM; its opposite sign is not
-  a top-block sign report. Within-block rank agreement is better than chance only in the
-  premium block (`p = 0.5` in the two-feature vehicle block; singleton blocks have no within-block
-  rank test).
-- This result is on the fixed 2,000-row working set, not the full 23,060-row table. The TFM
-  attribution is held-out permutation importance with the sign taken from the feature-prediction
-  Spearman correlation.
+1. **Use the one-hot design.** Encode categoricals as one-hot levels with one explicit reference
+   level dropped per categorical; keep numeric columns unchanged. The two arms share the design.
+   Record the D1 one-hot width (`9 numeric + 54 levels = 63`) and the actual 54-column design
+   (reference levels dropped) in `preprocessing`.
+2. **Pre-register blocks by type/role, not only numeric connected components.** Keep `premium`
+   explicit (`prem_final`, `prem_last`, `prem_market`, `prem_pure`). Group remaining features by
+   the variable roles in the dataset documentation: `policyholder` (`polholder_*`), `policy`
+   (`policy_age`, `policy_nbcontract`, `policy_caruse`, `prem_freqperyear`), and `vehicle`
+   (`vehicl_*`). Any unknown feature stays a singleton block. Correlation is still used for the
+   premium correlation/VIF record and within-block diagnostics, not to invent the role blocks.
+3. **Use magnitudes for attribution magnitude and signs only for direction.** TFM block magnitude
+   is the sum of `abs(permutation drop)` over the source feature's encoded columns. TFM signed
+   total is the sum of `sign(direction) * abs(importance)`; a block sign is the sign of that sum.
+   The rank uses magnitude. A negative permutation drop must not lower a block's magnitude or flip
+   its direction. Within-block rank agreement uses the same magnitudes.
+4. **Make the verdict branches honest.** The collinearity branch requires the block bar AND at
+   least one multi-feature block tested for within-block rank agreement with no evidence better
+   than chance. If the bar holds but no within-block test is possible, record `UNRESOLVED`; do not
+   call it a collinearity artefact. Keep the mixed block-agreement/within-block-order branch
+   documented as the outcome for a bar-met result with within-block order better than chance.
+5. **Fix the record.** Remove the ghost `20261215T014609Z` index row; keep index ordering and count
+   correct. Write repository-relative artifact and dataset paths where possible. Ensure a new run
+   records a clean revision (`dirty: false`) because code is committed before the run. State the
+   exact run command in the result section and mark the earlier host run superseded.
+
+The correction must not change the pre-registered row cap, dataset hash, folds, seed, or bar.
+
+## Superseded host v3 result (removed after review)
+
+The earlier host v3 run was computed before the review corrections: it used ordinal categorical
+codes and raw signed permutation values as magnitudes. It is superseded and is not part of the
+current results tree; the corrected run is recorded below when complete.
 

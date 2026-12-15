@@ -66,6 +66,7 @@ SUBSAMPLE_CAP = 2000
 N_FOLDS = 5
 DEFAULT_SEED = 42
 N_REPEATS = 3
+PERMUTATION_BATCH = 10
 TOP_K = 10
 TOP_BLOCKS = 3
 BLOCK_CORRELATION_THRESHOLD = 0.5
@@ -74,6 +75,7 @@ BLOCK_SPEARMAN_BAR = 0.8
 GLM_MAX_ITER = 20000
 
 PREMIUM_COLUMNS = ("prem_final", "prem_last", "prem_market", "prem_pure")
+POLICY_ROLE_COLUMNS = ("policy_age", "policy_nbcontract", "policy_caruse", "prem_freqperyear")
 EXPECTED_PREMIUM_CORRELATION = 0.990542
 EXPECTED_MAX_VIF = 92.848884
 
@@ -221,11 +223,11 @@ def _invert_matrix(matrix):
 # Data and encoding
 # ---------------------------------------------------------------------------
 def load_dataset(path=DATA_FILE, target=TARGET):
-    """Read the CSV, infer numeric vs categorical columns, and encode the benchmark's way.
+    """Read the CSV and build the pre-registered one-hot design.
 
-    The benchmark's `load_Xy` convention is kept: categoricals become sorted category codes and
-    missing values become 0.0. Codes come from the full table's sorted categories so the same
-    feature code means the same level on every fold.
+    Categoricals are one-hot encoded with the first sorted level as the reference level dropped.
+    Numeric columns are unchanged. Both arms see the same design columns. The full one-hot width
+    (all levels, before dropping references) is recorded for the D1-style profile comparison.
     """
     path = Path(path)
     with open(path, newline="", encoding="utf-8") as handle:
@@ -245,13 +247,31 @@ def load_dataset(path=DATA_FILE, target=TARGET):
             continue
         if values:
             numeric_features.append(column)
+    categorical_features = [c for c in feature_names if c not in numeric_features]
 
-    categorical_maps = {}
+    categories_by_feature = {}
+    for column in categorical_features:
+        categories_by_feature[column] = sorted(
+            {row[column] for row in rows if row.get(column, "") not in ("", None)}
+        )
+
+    design_columns = []
+    design_sources = []
+    feature_design_indices = {}
+    reference_levels = {}
     for column in feature_names:
+        feature_design_indices[column] = []
         if column in numeric_features:
-            continue
-        categories = sorted({row[column] for row in rows if row.get(column, "") not in ("", None)})
-        categorical_maps[column] = {value: float(index) for index, value in enumerate(categories)}
+            feature_design_indices[column].append(len(design_columns))
+            design_columns.append(column)
+            design_sources.append(column)
+        else:
+            categories = categories_by_feature[column]
+            reference_levels[column] = categories[0] if categories else None
+            for level in categories[1:]:
+                feature_design_indices[column].append(len(design_columns))
+                design_columns.append(f"{column}={level}")
+                design_sources.append(column)
 
     encoded = []
     y = []
@@ -262,16 +282,28 @@ def load_dataset(path=DATA_FILE, target=TARGET):
             if column in numeric_features:
                 vector.append(float(raw) if raw not in ("", None) else 0.0)
             else:
-                vector.append(categorical_maps[column].get(raw, 0.0))
+                for level in categories_by_feature[column][1:]:
+                    vector.append(1.0 if raw == level else 0.0)
+                # The reference level is encoded by all-zero indicators.
         encoded.append(vector)
         y.append(int(float(row[target])))
+
+    one_hot_width = len(numeric_features) + sum(
+        len(categories_by_feature[c]) for c in categorical_features
+    )
     return {
         "path": path,
         "columns": columns,
         "feature_names": feature_names,
         "numeric_features": numeric_features,
-        "categorical_features": [c for c in feature_names if c not in numeric_features],
-        "categorical_maps": categorical_maps,
+        "categorical_features": categorical_features,
+        "categories_by_feature": categories_by_feature,
+        "reference_levels": reference_levels,
+        "design_columns": design_columns,
+        "design_sources": design_sources,
+        "feature_design_indices": feature_design_indices,
+        "one_hot_width": one_hot_width,
+        "n_design_columns": len(design_columns),
         "encoded": encoded,
         "y": y,
         "raw_rows": rows,
@@ -405,11 +437,13 @@ def _max_off_diagonal(matrix, features):
 
 
 def preregister_blocks(feature_names, numeric_features, rows):
-    """Assign blocks from the correlation matrix alone -- no labels or model outputs enter.
+    """Assign blocks from variable roles before any model fit.
 
-    The premium block is explicitly named before any importance is computed. The remaining
-    numeric features are grouped by connected components at |r| >= 0.5; categoricals and
-    ungrouped numeric features are singleton blocks.
+    The premium block is explicitly named. Remaining features are grouped by the dataset's
+    variable roles: policyholder (``polholder_*``), policy (contract/payment-frequency columns),
+    and vehicle (``vehicl_*``). Unknown features remain singleton blocks. The correlation matrix
+    is computed for the premium correlation/VIF record and within-block diagnostics; it does not
+    invent the role blocks.
     """
     matrix = correlation_matrix(rows, numeric_features)
     vif, max_vif, max_vif_feature, vif_reason = variance_inflation(matrix, numeric_features)
@@ -424,21 +458,36 @@ def preregister_blocks(feature_names, numeric_features, rows):
             "max_abs_correlation": _max_off_diagonal(matrix, premium_present),
         })
 
-    remaining_numeric = [f for f in numeric_features if f not in PREMIUM_COLUMNS]
-    for group in sorted(_union_find_groups(remaining_numeric, matrix, BLOCK_CORRELATION_THRESHOLD)):
-        label = (
-            "vehicle_age"
-            if set(group) == {"vehicl_age", "vehicl_agepurchase"}
-            else "block_" + "_".join(group)
-        )
+    role_groups = [
+        (
+            "policyholder",
+            [f for f in feature_names if f.startswith("polholder_")],
+            "variable role block: policyholder columns (polholder_*)",
+        ),
+        (
+            "policy",
+            [f for f in feature_names if f in POLICY_ROLE_COLUMNS],
+            "variable role block: policy columns (contract, usage, payment frequency)",
+        ),
+        (
+            "vehicle",
+            [f for f in feature_names if f.startswith("vehicl_")],
+            "variable role block: vehicle columns (vehicl_*)",
+        ),
+    ]
+    grouped = set(premium_present)
+    for label, group, rule in role_groups:
+        group = sorted(group)
+        if not group:
+            continue
         blocks.append({
             "block": label,
             "features": group,
-            "rule": f"numeric connected component at |r| >= {BLOCK_CORRELATION_THRESHOLD}",
+            "rule": rule,
             "max_abs_correlation": _max_off_diagonal(matrix, group),
         })
+        grouped.update(group)
 
-    grouped = {feature for block in blocks for feature in block["features"]}
     for feature in feature_names:
         if feature in grouped:
             continue
@@ -472,10 +521,9 @@ def preregister_blocks(feature_names, numeric_features, rows):
         "row_cap": SUBSAMPLE_CAP,
         "correlation_rows": len(rows),
         "rule": (
-            "computed from the feature correlation matrix before any model fit; premium block "
-            "explicitly named; remaining numeric features grouped at |r| >= "
-            f"{BLOCK_CORRELATION_THRESHOLD}; categoricals and ungrouped numeric features are "
-            "singletons"
+            "premium block explicitly named; remaining features grouped by variable role "
+            "(policyholder, policy, vehicle) before any model fit; unknown features singleton; "
+            "correlation matrix retained for premium/VIF and within-block diagnostics"
         ),
         "premium_definition": {
             "columns": list(PREMIUM_COLUMNS),
@@ -622,7 +670,7 @@ def tfm_provenance(model_path):
     if requested and Path(requested).is_file():
         checkpoint_sha = _sha256_file(Path(requested))
     return {
-        "requested_model_path": requested or "auto",
+        "requested_model_path": _display_path(requested) if requested else "auto",
         "resolved_version": label,
         "checkpoint": Path(str(requested)).name if requested else None,
         "checkpoint_sha256": checkpoint_sha,
@@ -666,14 +714,19 @@ def default_tfm_builder(X_train, y_train, model_path, seed):
     return predict
 
 
-def permutation_importance(predict, X, y, *, n_repeats, seed):
-    """Mean drop in ROC AUC when one feature column is shuffled, on held-out rows."""
+def permutation_importance(predict, X, y, *, n_repeats, seed, batch_size=PERMUTATION_BATCH):
+    """Mean drop in ROC AUC when one feature column is shuffled, on held-out rows.
+
+    Prediction calls can carry several permuted copies; this is throughput only. The random
+    shuffles are exactly the same as the one-copy loop.
+    """
     baseline = roc_auc(y, predict(X))
     if baseline is None:
         raise SystemExit("held-out rows carry a single class; AUC is undefined")
     n_features = len(X[0]) if X else 0
     rng = random.Random(seed)
     per_feature = [[] for _ in range(n_features)]
+    tasks = []
     for _ in range(n_repeats):
         for feature in range(n_features):
             permuted = [list(row) for row in X]
@@ -681,7 +734,16 @@ def permutation_importance(predict, X, y, *, n_repeats, seed):
             rng.shuffle(column)
             for row, value in zip(permuted, column):
                 row[feature] = value
-            score = roc_auc(y, predict(permuted))
+            tasks.append((feature, permuted))
+    batch_size = max(1, int(batch_size))
+    for start in range(0, len(tasks), batch_size):
+        batch = tasks[start : start + batch_size]
+        stacked = [row for _, matrix in batch for row in matrix]
+        scores = predict(stacked)
+        width = len(X)
+        for position, (feature, _) in enumerate(batch):
+            chunk = scores[position * width : (position + 1) * width]
+            score = roc_auc(y, chunk)
             per_feature[feature].append(baseline - score)
     return {
         "baseline_auc": baseline,
@@ -750,17 +812,28 @@ def within_block_permutation_p(observed_rho, n, *, seed=DEFAULT_SEED, mono_cap=1
     }
 
 
-def evaluate_blocks(blocks, tfm_importance, glm_abs_coef, tfm_direction, glm_coef):
-    """Block table plus within-block and signed diagnostics."""
+def evaluate_blocks(blocks, tfm_importance, glm_abs_coef, tfm_direction, glm_coef, tfm_signed=None):
+    """Block table plus within-block and signed diagnostics.
+
+    TFM importance is a magnitude (absolute permutation drop). Direction enters only through
+    the signed attribution; a negative raw drop must never reduce a block's magnitude.
+    """
     rows = []
     for block in blocks:
         features = block["features"]
-        tfm_total = sum(tfm_importance[f] for f in features) if tfm_importance else None
-        glm_total = sum(abs(glm_abs_coef[f]) for f in features) if glm_abs_coef else None
-        tfm_signed_total = (
-            sum(tfm_direction[f] * tfm_importance[f] for f in features)
-            if tfm_importance and tfm_direction else None
+        tfm_magnitude = (
+            {f: abs(tfm_importance[f]) for f in features} if tfm_importance else {}
         )
+        tfm_total = sum(tfm_magnitude.values()) if tfm_importance else None
+        glm_total = sum(abs(glm_abs_coef[f]) for f in features) if glm_abs_coef else None
+        if tfm_signed is not None:
+            tfm_signed_total = sum(tfm_signed[f] for f in features)
+        elif tfm_importance and tfm_direction:
+            tfm_signed_total = sum(
+                (tfm_direction[f] or 0) * tfm_magnitude[f] for f in features
+            )
+        else:
+            tfm_signed_total = None
         glm_signed_total = sum(glm_coef[f] for f in features) if glm_coef else None
         tfm_block_sign = _sign(tfm_signed_total) if tfm_signed_total is not None else None
         glm_block_sign = _sign(glm_signed_total) if glm_signed_total is not None else None
@@ -772,7 +845,7 @@ def evaluate_blocks(blocks, tfm_importance, glm_abs_coef, tfm_direction, glm_coe
                 opposite = tfm_block_sign != glm_block_sign
         within = None
         if len(features) >= 2 and tfm_importance and glm_abs_coef:
-            tfm_values = [tfm_importance[f] for f in features]
+            tfm_values = [tfm_magnitude[f] for f in features]
             glm_values = [abs(glm_abs_coef[f]) for f in features]
             rho = spearman(tfm_values, glm_values)
             null = within_block_permutation_p(rho, len(features))
@@ -826,18 +899,36 @@ def evaluate_blocks(blocks, tfm_importance, glm_abs_coef, tfm_direction, glm_coe
     return ranked
 
 
-def compare_attributions(blocks, features, tfm_importance, tfm_direction, glm_coef_standardized, glm_coef_raw):
+def compare_attributions(
+    blocks,
+    features,
+    tfm_importance,
+    tfm_direction,
+    glm_coef_standardized,
+    glm_coef_raw,
+    tfm_signed=None,
+    glm_abs_standardized=None,
+):
     tfm_importance = dict(zip(features, tfm_importance)) if isinstance(tfm_importance, list) else tfm_importance
     tfm_direction = dict(zip(features, tfm_direction)) if isinstance(tfm_direction, list) else tfm_direction
     glm_std = dict(zip(features, glm_coef_standardized)) if isinstance(glm_coef_standardized, list) else glm_coef_standardized
     glm_raw = dict(zip(features, glm_coef_raw)) if isinstance(glm_coef_raw, list) else glm_coef_raw
+    if isinstance(tfm_signed, list):
+        tfm_signed = dict(zip(features, tfm_signed))
+    if glm_abs_standardized is None:
+        glm_abs = {f: abs(v) for f, v in glm_std.items()}
+    elif isinstance(glm_abs_standardized, list):
+        glm_abs = dict(zip(features, glm_abs_standardized))
+    else:
+        glm_abs = glm_abs_standardized
 
     block_rows = evaluate_blocks(
         blocks,
         tfm_importance,
-        {f: abs(v) for f, v in glm_std.items()},
+        glm_abs,
         tfm_direction,
         glm_std,
+        tfm_signed=tfm_signed,
     )
 
     tfm_block_totals = [
@@ -862,7 +953,7 @@ def compare_attributions(blocks, features, tfm_importance, tfm_direction, glm_co
     if len(raw_totals) == len(tfm_block_totals) and len(raw_totals) >= 3:
         raw_spearman = spearman(tfm_block_totals, raw_totals)
 
-    tfm_order = sorted(features, key=lambda f: (-tfm_importance[f], f))
+    tfm_order = sorted(features, key=lambda f: (-abs(tfm_importance[f]), f))
     glm_order = sorted(features, key=lambda f: (-abs(glm_std[f]), f))
     top_tfm = tfm_order[:TOP_K]
     top_glm = glm_order[:TOP_K]
@@ -889,14 +980,23 @@ def compare_attributions(blocks, features, tfm_importance, tfm_direction, glm_co
     top_blocks = [row for row in block_rows if row["is_top_block"]]
     opposite_top = [row["block"] for row in top_blocks if row["opposite_sign"]]
     multi_blocks = [row for row in block_rows if row["size"] >= 2]
+    tested_multi_blocks = [
+        row for row in multi_blocks if row["within_block_rank_agreement"] is not None
+    ]
     within_better = [
-        row["block"] for row in multi_blocks
-        if row["within_block_rank_agreement"]
-        and row["within_block_rank_agreement"]["better_than_chance"]
+        row["block"] for row in tested_multi_blocks
+        if row["within_block_rank_agreement"]["better_than_chance"]
     ]
     bar_met = block_spearman is not None and block_spearman >= BLOCK_SPEARMAN_BAR
     if bar_met:
-        if not within_better:
+        if not tested_multi_blocks:
+            verdict_name = "UNRESOLVED"
+            reading = (
+                f"block-level Spearman {block_spearman:.3f} >= {BLOCK_SPEARMAN_BAR}, but no "
+                "multi-feature block could be tested for within-block rank agreement; "
+                "a collinearity artefact is not established"
+            )
+        elif not within_better:
             verdict_name = "collinearity_artefact"
             reading = (
                 f"block-level Spearman {block_spearman:.3f} >= {BLOCK_SPEARMAN_BAR} and "
@@ -1053,6 +1153,15 @@ def _glm_predictions(fit, X):
     return [_sigmoid(intercept + _dot(coef, row)) for row in X]
 
 
+def _display_path(path):
+    """Use a repository-relative path when possible; never leak a host path by accident."""
+    candidate = Path(path)
+    try:
+        return str(candidate.resolve().relative_to(_REPO.resolve()))
+    except Exception:
+        return candidate.name
+
+
 def run_study(
     *,
     data_path=DATA_FILE,
@@ -1067,6 +1176,8 @@ def run_study(
     """Run both arms on the fixed 2,000-row working set and return the measurements."""
     data = load_dataset(data_path, TARGET)
     features = data["feature_names"]
+    design_columns = data["design_columns"]
+    feature_design_indices = data["feature_design_indices"]
     encoded = data["encoded"]
     y = data["y"]
     numeric_features = data["numeric_features"]
@@ -1117,7 +1228,9 @@ def run_study(
         glm_probabilities = _glm_predictions(fit, X_test)
         glm_auc = roc_auc(y_test, glm_probabilities)
         glm_fold_aucs.append(glm_auc)
-        glm_train_sds.append([_std([row[j] for row in X_train]) for j in range(len(features))])
+        glm_train_sds.append(
+            [_std([row[j] for row in X_train]) for j in range(len(design_columns))]
+        )
         tfm_auc = None
 
         if tfm_status == "ok":
@@ -1131,8 +1244,8 @@ def run_study(
                 )
                 tfm_fold_importances.append(permutation["importance"])
                 directions = []
-                for feature_index in range(len(features)):
-                    column = [row[feature_index] for row in X_test]
+                for column_index in range(len(design_columns)):
+                    column = [row[column_index] for row in X_test]
                     rho = spearman(column, tfm_scores)
                     directions.append(0.0 if rho is None else rho)
                 tfm_fold_directions.append(directions)
@@ -1154,18 +1267,37 @@ def run_study(
             "tfm_auc": _round(tfm_auc, 6),
         })
 
-    glm_coef_raw = [_mean(fit["coef"][j] for fit in glm_fold_fits) for j in range(len(features))]
-    glm_coef_standardized = [
+    glm_design_raw = [
+        _mean(fit["coef"][j] for fit in glm_fold_fits) for j in range(len(design_columns))
+    ]
+    glm_design_standardized = [
         _mean(glm_fold_fits[k]["coef"][j] * glm_train_sds[k][j] for k in range(len(folds)))
-        for j in range(len(features))
+        for j in range(len(design_columns))
+    ]
+    glm_coef_raw = [
+        sum(glm_design_raw[j] for j in feature_design_indices[feature])
+        for feature in features
+    ]
+    glm_coef_standardized = [
+        sum(glm_design_standardized[j] for j in feature_design_indices[feature])
+        for feature in features
+    ]
+    glm_abs_standardized = [
+        sum(abs(glm_design_standardized[j]) for j in feature_design_indices[feature])
+        for feature in features
     ]
     glm_sign_agreement = []
-    for j, mean_coef in enumerate(glm_coef_raw):
+    for j, feature in enumerate(features):
+        mean_coef = glm_coef_raw[j]
         direction = _sign(mean_coef)
         if direction in (None, 0):
             glm_sign_agreement.append(None)
         else:
-            same = sum(1 for fit in glm_fold_fits if _sign(fit["coef"][j]) == direction)
+            same = sum(
+                1
+                for fit in glm_fold_fits
+                if _sign(sum(fit["coef"][k] for k in feature_design_indices[feature])) == direction
+            )
             glm_sign_agreement.append(_round(same / len(folds), 6))
 
     block_of = {
@@ -1177,42 +1309,68 @@ def run_study(
     working_y = [y[i] for i in indices]
     feature_rows = []
     for j, feature in enumerate(features):
+        design_indices = feature_design_indices[feature]
+        univariate_values = [
+            univariate_auc(working_encoded, working_y, k) for k in design_indices
+        ]
         feature_rows.append({
             "row_cap": cap,
             "feature": feature,
             "block": block_of[feature],
-            "univariate_auc": _round(univariate_auc(working_encoded, working_y, j), 6),
+            "n_design_columns": len(design_indices),
+            "univariate_auc": _round(max(univariate_values), 6) if univariate_values else 0.5,
             "glm_coef_raw": _round(glm_coef_raw[j], 6),
             "glm_coef_standardized": _round(glm_coef_standardized[j], 6),
-            "glm_abs_standardized": _round(abs(glm_coef_standardized[j]), 6),
+            "glm_abs_standardized": _round(glm_abs_standardized[j], 6),
             "glm_sign_fold_agreement": glm_sign_agreement[j],
         })
 
     tfm_importance = None
     tfm_direction_signs = None
+    tfm_signed_attribution = None
     if tfm_status == "ok" and tfm_fold_importances:
+        tfm_fold_feature_magnitudes = []
+        tfm_fold_feature_signed = []
+        for fold_importance, fold_directions in zip(tfm_fold_importances, tfm_fold_directions):
+            fold_magnitudes = []
+            fold_signed = []
+            for feature in features:
+                design_indices = feature_design_indices[feature]
+                fold_magnitudes.append(
+                    sum(abs(fold_importance[k]) for k in design_indices)
+                )
+                fold_signed.append(
+                    sum(
+                        (_sign(fold_directions[k]) or 0) * abs(fold_importance[k])
+                        for k in design_indices
+                    )
+                )
+            tfm_fold_feature_magnitudes.append(fold_magnitudes)
+            tfm_fold_feature_signed.append(fold_signed)
         tfm_importance = [
-            _mean(fold_values[j] for fold_values in tfm_fold_importances)
+            _mean([fold_values[j] for fold_values in tfm_fold_feature_magnitudes])
+            for j in range(len(features))
+        ]
+        tfm_signed_attribution = [
+            _mean([fold_values[j] for fold_values in tfm_fold_feature_signed])
             for j in range(len(features))
         ]
         tfm_importance_fold_sd = [
-            _std([fold_values[j] for fold_values in tfm_fold_importances], ddof=1)
-            if len(tfm_fold_importances) > 1 else 0.0
+            _std([fold_values[j] for fold_values in tfm_fold_feature_magnitudes], ddof=1)
+            if len(tfm_fold_feature_magnitudes) > 1 else 0.0
             for j in range(len(features))
         ]
         tfm_direction_values = [
-            _mean([fold_values[j] for fold_values in tfm_fold_directions])
+            (tfm_signed_attribution[j] / tfm_importance[j]) if tfm_importance[j] > 0 else 0.0
             for j in range(len(features))
         ]
-        tfm_direction_signs = [_sign(value) or 0 for value in tfm_direction_values]
+        tfm_direction_signs = [_sign(value) or 0 for value in tfm_signed_attribution]
         for j, row in enumerate(feature_rows):
             row["tfm_importance"] = _round(tfm_importance[j], 6)
             row["tfm_importance_fold_sd"] = _round(tfm_importance_fold_sd[j], 6)
             row["tfm_direction_correlation"] = _round(tfm_direction_values[j], 6)
             row["tfm_direction"] = tfm_direction_signs[j]
-            row["tfm_signed_attribution"] = _round(
-                tfm_direction_signs[j] * tfm_importance[j], 6
-            )
+            row["tfm_signed_attribution"] = _round(tfm_signed_attribution[j], 6)
     else:
         for row in feature_rows:
             row["tfm_importance"] = None
@@ -1231,7 +1389,7 @@ def run_study(
     )
     glm_order = sorted(
         range(len(features)),
-        key=lambda j: (-abs(glm_coef_standardized[j]), features[j]),
+        key=lambda j: (-glm_abs_standardized[j], features[j]),
     )
     tfm_ranks = {features[j]: position for position, j in enumerate(tfm_order, 1)}
     glm_ranks = {features[j]: position for position, j in enumerate(glm_order, 1)}
@@ -1244,14 +1402,31 @@ def run_study(
         "status": tfm_status,
         "reason": tfm_reason,
         "provenance": tfm_provenance(model_path),
-        "importance_method": "held-out permutation importance (drop in ROC AUC)",
+        "importance_method": (
+            "held-out permutation importance (sum of absolute drops in ROC AUC over the "
+            "feature's one-hot design columns)"
+        ),
         "repeats": repeats,
-        "signed_direction_method": "sign of feature-prediction Spearman on held-out rows",
+        "signed_direction_method": (
+            "sign of feature-prediction Spearman on held-out rows, multiplied by absolute "
+            "permutation drop per one-hot design column then summed to the source feature"
+        ),
         "test_auc_mean": _round(_mean(tfm_fold_aucs), 6) if tfm_fold_aucs else None,
         "test_auc_folds": [_round(value, 6) for value in tfm_fold_aucs],
         "importance": (
             {features[j]: _round(tfm_importance[j], 6) for j in range(len(features))}
             if tfm_importance is not None else None
+        ),
+        "signed_attribution": (
+            {features[j]: _round(tfm_signed_attribution[j], 6) for j in range(len(features))}
+            if tfm_signed_attribution is not None else None
+        ),
+        "design_importance": (
+            {
+                design_columns[j]: _round(_mean(fold_values[j] for fold_values in tfm_fold_importances), 6)
+                for j in range(len(design_columns))
+            }
+            if tfm_fold_importances else None
         ),
     }
 
@@ -1284,6 +1459,13 @@ def run_study(
         "coefficients_standardized": {
             features[j]: _round(glm_coef_standardized[j], 6) for j in range(len(features))
         },
+        "design_coefficients_raw": {
+            design_columns[j]: _round(glm_design_raw[j], 6) for j in range(len(design_columns))
+        },
+        "design_coefficients_standardized": {
+            design_columns[j]: _round(glm_design_standardized[j], 6)
+            for j in range(len(design_columns))
+        },
         "coefficient_sign_fold_agreement": {
             features[j]: glm_sign_agreement[j] for j in range(len(features))
         },
@@ -1297,13 +1479,15 @@ def run_study(
             tfm_direction_signs,
             glm_coef_standardized,
             glm_coef_raw,
+            tfm_signed=tfm_signed_attribution,
+            glm_abs_standardized=glm_abs_standardized,
         )
         block_rows = comparison["blocks"]
     else:
         block_rows = evaluate_blocks(
             preregistration["blocks"],
             None,
-            {f: abs(v) for f, v in zip(features, glm_coef_standardized)},
+            {f: v for f, v in zip(features, glm_abs_standardized)},
             None,
             {f: v for f, v in zip(features, glm_coef_standardized)},
         )
@@ -1347,21 +1531,29 @@ def run_study(
         "dataset": {
             "name": DATASET,
             "target": TARGET,
-            "path": str(Path(data_path)),
+            "path": _display_path(data_path),
             "sha256": _sha256_file(data_path),
             "rows": len(y),
         },
         "subsample": subsample,
         "preprocessing": {
             "row_cap": cap,
-            "regime": "benchmark load_Xy convention: sorted category codes, missing to 0.0",
+            "regime": (
+                "one-hot categoricals with the first sorted level as reference (dropped); "
+                "numeric columns unchanged; both arms share the same design"
+            ),
             "note": (
-                "code ordering is arbitrary for categoricals; features are identified by name and "
-                "both arms share the same encoding on every fold"
+                "the full one-hot width is 63 columns before dropping references; the fitted "
+                "design has 54 columns (one reference level dropped per categorical feature)"
             ),
             "n_features": len(features),
+            "n_features_after_one_hot": data["one_hot_width"],
+            "n_design_columns": data["n_design_columns"],
             "numeric_features": numeric_features,
             "categorical_features": data["categorical_features"],
+            "reference_levels": data["reference_levels"],
+            "design_columns": design_columns,
+            "feature_design_indices": feature_design_indices,
         },
         "preregistration": preregistration,
         "tfm": tfm_block,
@@ -1457,7 +1649,7 @@ def write_run_artifacts(run_dir, result, *, run_id, command_argv, created_utc=No
         "dataset": result["artifact"]["dataset"],
         "dataset_sha256": result["measurements"]["dataset"]["sha256"],
         "row_cap": result["artifact"]["row_cap"],
-        "artifact_path": str(artifact_path),
+        "artifact_path": _display_path(artifact_path),
         "status": result["measurements"]["verdict"]["verdict"],
         "no_token_spend": True,
     }
@@ -1501,7 +1693,7 @@ def write_run_artifacts(run_dir, result, *, run_id, command_argv, created_utc=No
         f"- **Verdict:** `{verdict['verdict']}`",
         f"- **Reading:** {verdict['reading']}",
         f"- **Dataset SHA-256:** `{measurements['dataset']['sha256']}`",
-        f"- **Artifact:** `artifact.json` (`{artifact_path}`)",
+        f"- **Artifact:** `artifact.json` (`{_display_path(artifact_path)}`)",
         "- **No token spend:** yes (local route only)",
         "",
         "## Pre-registered blocks (correlation matrix)",
