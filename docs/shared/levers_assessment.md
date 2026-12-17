@@ -34,6 +34,8 @@ Two consequences, both recorded so they are not re-derived:
    argument for owning a model has to state which base it would be eligible to build on.
 
 Owner: `nano-tabpfn-speedrun` (`CONCLUSIONS.md` F32, `PRIOR_RETRAINING.md`, `LICENSING.md`).
+A single readable synthesis of all 39 findings, with the caveats that must travel with them, is
+[nano_tabpfn_speedrun_findings.md](nano_tabpfn_speedrun_findings.md).
 
 ## Plumbing and API tunability
 
