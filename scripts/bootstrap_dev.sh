@@ -62,7 +62,7 @@ if [ ! -d "$VENV" ]; then
   "$PYTHON" -m venv "$VENV"
 fi
 
-HARNESS_VERSION="0.1.1"
+HARNESS_VERSION="0.1.3"
 
 # requirements.lock pins the public dependency set; the private tfm-harness package is
 # installed separately above the lock at the tag pinned in requirements.txt.
