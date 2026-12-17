@@ -6,11 +6,11 @@
 
 Extract the evidence kernel (`provenance`, `run_capture`, `capture_reader`, `metrics`,
 `rescore`, `model_version`) into the private MIT repository
-[`IFoA-ADSWP/tfm-harness`](https://github.com/IFoA-ADSWP/tfm-harness) at tag `v0.1.2`
+[`IFoA-ADSWP/tfm-harness`](https://github.com/IFoA-ADSWP/tfm-harness) at tag `v0.1.3`
 (source commit `b61dce21564d6999035475ac12b10dccd1bd7c09`), and make this repository its
 first live consumer:
 
-- pin `tfm-harness @ v0.1.2` in `requirements.txt` and `scripts/bootstrap_dev.sh`
+- pin `tfm-harness @ v0.1.3` in `requirements.txt` and `scripts/bootstrap_dev.sh`
   (private HTTPS tag authenticated by the read-only `TFM_HARNESS_TOKEN` PAT secret on CI
   install steps; `requirements.lock` keeps the public dependency set and `tfm-harness` is
   installed separately above the lock at the same pinned tag; local work may set
@@ -59,10 +59,10 @@ The org approved the read-only fine-grained PAT after the 2026-12-16 visibility 
 authenticated install; no package version, code or record-contract changes.
 
 
-## Amendment — 2026-12-17 (v0.1.2)
+## Amendment — 2026-12-17 (v0.1.3)
 
-Maintenance review fixes released as `tfm-harness` `v0.1.2`: source-only commit
+Maintenance review fixes released as `tfm-harness` `v0.1.3`: source-only commit
 fallback, built-wheel identity test, legacy v1 capture test, bool schema refusal,
 reader weight-rule alignment, v6 wording, adopter-note corrections and the
-`REGRESSION_METRICS` name. Both pins here advance to `v0.1.2`; no contract or
+`REGRESSION_METRICS` name. Both pins here advance to `v0.1.3`; no contract or
 schema-version changes.
