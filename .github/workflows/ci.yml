@@ -69,6 +69,8 @@ jobs:
           cache: pip
 
       - name: Install
+        env:
+          TFM_HARNESS_TOKEN: ${{ secrets.TFM_HARNESS_TOKEN }}
         run: pip install -r requirements.txt pytest
 
       - name: check
@@ -177,6 +179,8 @@ jobs:
           python-version: '3.12'
           cache: pip
       - name: Install
+        env:
+          TFM_HARNESS_TOKEN: ${{ secrets.TFM_HARNESS_TOKEN }}
         run: pip install -r requirements.txt
       - name: check
         run: ./scripts/check.sh verdict

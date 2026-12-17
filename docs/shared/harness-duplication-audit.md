@@ -26,7 +26,7 @@ Repository state on 2026-12-15:
 ## Decision
 
 The two-live-consumer trigger was not met by current duplication alone, so the decision
-was taken deliberately to create public `IFoA-ADSWP/tfm-harness` now as a small
+was taken deliberately to create private `IFoA-ADSWP/tfm-harness` now as a small
 future-facing evidence kernel (see `docs/plans/tfm-harness-adoption.md`). Revisit the
 scope if no second project adopts the package by the time the next active maintenance
 pass lands, or if the compatibility defaults become a burden.
