@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the local environment from requirements.lock, and prove it matches (#530).
 #
-#   ./scripts/bootstrap_dev.sh              # creates/refreshes .venv (installs pinned tag)
+#   TFM_HARNESS_TOKEN=... ./scripts/bootstrap_dev.sh   # create or refresh .venv (pinned git tag)
 #   TFM_HARNESS_PATH=../tfm-harness ./scripts/bootstrap_dev.sh  # local harness checkout (dev)
 #   VENV=/tmp/env ./scripts/bootstrap_dev.sh   # a named environment instead
 #   ./scripts/bootstrap_dev.sh --recreate   # delete and rebuild
@@ -64,8 +64,8 @@ fi
 
 HARNESS_VERSION="0.1.1"
 
-# requirements.lock pins the public dependency set; tfm-harness is installed separately
-# above the lock at the tag pinned in requirements.txt.
+# requirements.lock pins the public dependency set; the private tfm-harness package is
+# installed separately above the lock at the tag pinned in requirements.txt.
 echo "== installing requirements.lock (downloads torch and the TabPFN wheel once)"
 "$VENV/bin/python" -m pip install --quiet --upgrade pip
 "$VENV/bin/python" -m pip install --quiet -r requirements.lock
@@ -75,8 +75,12 @@ echo "== installing tfm-harness @ v${HARNESS_VERSION}"
 if [ -n "${TFM_HARNESS_PATH:-}" ]; then
   "$VENV/bin/python" -m pip install --quiet -e "$TFM_HARNESS_PATH"
 else
+  if [ -z "${TFM_HARNESS_TOKEN:-}" ]; then
+    echo "error: set TFM_HARNESS_TOKEN (read-only PAT for IFoA-ADSWP/tfm-harness) or TFM_HARNESS_PATH" >&2
+    exit 1
+  fi
   "$VENV/bin/python" -m pip install --quiet \
-    "tfm-harness @ git+https://github.com/IFoA-ADSWP/tfm-harness.git@v${HARNESS_VERSION}"
+    "tfm-harness @ git+https://x-access-token:${TFM_HARNESS_TOKEN}@github.com/IFoA-ADSWP/tfm-harness.git@v${HARNESS_VERSION}"
 fi
 
 echo "== asserting the interpreter and the pins"

@@ -5,15 +5,16 @@
 ## What
 
 Extract the evidence kernel (`provenance`, `run_capture`, `capture_reader`, `metrics`,
-`rescore`, `model_version`) into the public MIT repository
+`rescore`, `model_version`) into the private MIT repository
 [`IFoA-ADSWP/tfm-harness`](https://github.com/IFoA-ADSWP/tfm-harness) at tag `v0.1.1`
 (source commit `b61dce21564d6999035475ac12b10dccd1bd7c09`), and make this repository its
 first live consumer:
 
 - pin `tfm-harness @ v0.1.1` in `requirements.txt` and `scripts/bootstrap_dev.sh`
-  (public HTTPS tag, no CI secret; `requirements.lock` keeps the public dependency set and
-  `tfm-harness` is installed separately above the lock at the same pinned tag; local work may
-  set `TFM_HARNESS_PATH` to an editable checkout);
+  (private HTTPS tag authenticated by the read-only `TFM_HARNESS_TOKEN` PAT secret on CI
+  install steps; `requirements.lock` keeps the public dependency set and `tfm-harness` is
+  installed separately above the lock at the same pinned tag; local work may set
+  `TFM_HARNESS_PATH` to an editable checkout);
 - replace the six local modules with thin re-export shims at the old `src/` paths, so
   both flat (`from provenance import ...`) and package (`from src.provenance import ...`)
   imports keep working while old commits remain reproducible;
@@ -39,7 +40,8 @@ one contract rather than forking it later.
 
 - `tfm-harness`: `ruff check .` + `pytest -q` pass; wheel build bakes `__version__` and
   `__commit__`.
-- This repo: `.venv/bin/pytest tests/ -q` and `./scripts/check.sh` pass; portable unit
+- This repo: `.venv/bin/pytest tests/ -q` and `./scripts/check.sh` pass with
+  `TFM_HARNESS_TOKEN` or `TFM_HARNESS_PATH` configured; portable unit
   tests live in `tfm-harness` and `tests/test_record_contract.py`,
   `tests/test_rescore_*.py`, `tests/test_fair_test_runner.py` and
   `tests/test_check_citations.py` exercise the shims and changed schema.
@@ -49,3 +51,9 @@ one contract rather than forking it later.
 
 - Removing the shims or rewriting all imports; runtime adapters in explainability or
   reserving; generalising TFM/actuarial compatibility defaults; external product framing.
+
+## Amendment — 2026-12-17
+
+The org approved the read-only fine-grained PAT after the 2026-12-16 visibility workaround
+(ADR 0002 in `tfm-harness`). `tfm-harness` returned to private and TFM restored the
+authenticated install; no package version, code or record-contract changes.

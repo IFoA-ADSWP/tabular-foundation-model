@@ -8,10 +8,10 @@ The bootstrap builds `.venv` from `requirements.lock`; it is idempotent, so runn
 session is cheap. `pytest` on `PATH` is not the repository's environment — a bare `pytest tests/ -q`
 can run on pandas 3 / numpy 2 and produce failures that are the environment, not the change.
 
-The bootstrap also installs the pinned `tfm-harness` package (public git tag `v0.1.1`). Point
-`TFM_HARNESS_PATH` at a local `tfm-harness` checkout while developing. The evidence-kernel
-modules in `src/` are thin re-export shims; change the package in `IFoA-ADSWP/tfm-harness`, not
-the shim.
+The bootstrap also installs the pinned `tfm-harness` package (private git tag `v0.1.1`).
+Authenticate with a read-only PAT in `TFM_HARNESS_TOKEN`, or point `TFM_HARNESS_PATH` at a local
+`tfm-harness` checkout while developing. The evidence-kernel modules in `src/` are thin
+re-export shims; change the package in `IFoA-ADSWP/tfm-harness`, not the shim.
 
 Run it and iterate until it passes before reporting work as done. A failing gate
 means the task is not finished — do not claim completion on an unverified change.
