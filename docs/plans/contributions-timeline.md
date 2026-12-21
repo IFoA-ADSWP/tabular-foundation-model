@@ -14,8 +14,9 @@ The page covers:
 - the seven repositories in scope: `tabular-foundation-model`, `tabpfn-reserving`,
   `nano-tabpfn-speedrun`, `tfm-benchmarking-finetuning`, `tfm-harness`, `tfm-explainability` and the
   supporting `fm4sd` corpus fork;
-- one chronological master table of milestones (reports, results, verdicts, releases, paper packages and
-  shared evidence-infrastructure steps), each with date, repository, milestone and commit/tag/PR/document
+- one chronological master table of milestones (reports, results, verdicts, releases, paper packages,
+  shared evidence-infrastructure steps and conference/talk dissemination), each with date, repository
+  (or the `ADSWP TFM programme` pseudo-repository), milestone and commit/tag/PR/document/event
   evidence;
 - repository-level entry points and known open items at the snapshot date;
 - the commands used to refresh the map from git and GitHub.
@@ -33,8 +34,9 @@ and people-level attribution excluded).
 - Milestone granularity, not every commit.
 - Dates are the result/document date recorded by the owning repository where one exists, otherwise the
   commit/tag date; the evidence column exposes dates that differ from a later merge date.
-- Every row cites a commit, tag, PR/issue or owning document; this page never becomes the authority for a
-  number or verdict.
+- Every row cites a commit, tag, PR/issue, owning document or event page (or, for a private local
+  record such as the 24 Nov York Actuarial Society date, names the programme record and its limits);
+  this page never becomes the authority for a number or verdict.
 - Model versions remain owned by the repositories' version records; the timeline only names them where the
   milestone itself depends on the version transition.
 

@@ -5,8 +5,9 @@
 > tags/releases and committed documents on 2026-12-21.
 
 **What this is.** One row per research milestone — a report, result, verdict, paper release, tagged
-package, or shared evidence-infrastructure step — across the repository family. Each row names the
-repository, the date the result or document records, and a commit/tag/owner document to trace it.
+package, shared evidence-infrastructure step, or conference/talk milestone — across the repository
+family. Each row names the repository (or `ADSWP TFM programme` for cross-repository dissemination),
+the date the result, document or event records, and a commit/tag/owner document or event page to trace it.
 
 **What this is not.** It is not a commit log, not an authorship ledger, and not a result authority.
 Where this page paraphrases a finding, the owning document it names remains the authority. The model
@@ -31,7 +32,9 @@ Excluded from this first map: personal TFM repositories (`scotthawes/fpl-tabpfn`
 ## Master timeline
 
 Dates use the result/document date recorded by the owning repository (its status line or run/release
-date); otherwise the commit or tag date. Rows are chronological.
+date), or the event date for conference/talk milestones; otherwise the commit or tag date. Rows are
+chronological. `ADSWP TFM programme` in the Repository column marks cross-repository dissemination
+milestones rather than a single repository artefact.
 
 | Date | Repository | Milestone | Evidence |
 | --- | --- | --- | --- |
@@ -46,11 +49,13 @@ date); otherwise the commit or tag date. Rows are chronological.
 | 2026-08-20/21 | tabular-foundation-model | Reserving-with-foundational-models report; meeting narrative and code walkthrough | `e51a4807`; `9ec79371` |
 | 2026-08-22 | tabular-foundation-model | Paper snapshot tag cut | tag `paper-snapshot-2026-08-22` |
 | 2026-09-05 | tabular-foundation-model | Model-version timeline and v2.6 validity banners published (#153) | `7e39bb7f`; `docs/MODEL_VERSIONS.md` |
+| 2026-09-07/10 | ADSWP TFM programme | RSS International Conference 2026, Bournemouth (7–10 September) | [RSS 2026 conference](https://rss.org.uk/conference2026) |
 | 2026-09-12 | tabular-foundation-model | R1 fine-tuning pilot complete: all four arms measured, arm B first ran on GPU; no reliable 3-pass gain | `docs/experiments/r1-pilot/FINE_TUNING_PILOT_RESULTS.md` |
 | 2026-09-16/17 | tabular-foundation-model | `v3.5_default` version-drift re-tests: regression/count tier (§16) and first paired `v3` vs `v3.5` classification test on `eudirectlapse` (§17) | `docs/experiments/frontier-benchmark/tabpfn_vs_gbdt_baselines_finetuning.md` §§16–17 (#186) |
 | 2026-09-17 | tabpfn-reserving | Repository initiated; brief, method, experiment programme and bars fixed before runs | commits `4dc9e72`, `7f8d41d`, `94aa5fe`; project docs `brief.md`, `method.md`, `experiments.md` |
 | 2026-09-18 | tabpfn-reserving | First spike and production CLI; 775-triangle fleet bundled; readiness gap ledger opened (#1–#18) | `12e7f79`, `6ae586b`, `79379f0` |
 | 2026-09-19 | tabpfn-reserving | Direct-arm result and field-level coverage finding: every method misses its own claim; first `v1` tag | `8896b9d`, `6020c89`; tag `v1` (`74c9994`) |
+| 2026-09-24 | ADSWP TFM programme | IFoA AI and Emerging Technologies Symposium 2026, London | [IFoA symposium page](https://actuaries.org.uk/learn/events/2026/9/ai-and-emerging-technologies-symposium) |
 | 2026-09-25 | tabular-foundation-model | Pilot 2 design, funded diagnostics and full fine-tuning pilot plan; Molnar research context added | `a94879b2` (#205), `fccdb010` (#207), `8ff81f18` (#206) |
 | 2026-10-02 | nano-tabpfn-speedrun | Repository begun; findings F1–F22: nanoTabPFN is not competitive, TabICLv2 is the open-licence choice, regression prior emits no exact zeros, tail gap invariant to rows | commits `2be6dcf` through `5255eb6`, `1011367`, `e35932c`, `94dddc0` |
 | 2026-10-03 | nano-tabpfn-speedrun | Findings F18–F22 and roadmap: GPU prior retraining is not the next step; severity and frequency share one table | `3ede0f2`, `4a46406`, `c2bd52b`; `ROADMAP.md` |
@@ -76,8 +81,10 @@ date); otherwise the commit or tag date. Rows are chronological.
 | 2026-11-22 | tabular-foundation-model | External literature frontier note for insurance tasks published (#716/#717) | `docs/shared/tfm_insurance_literature_frontier.md` |
 | 2026-11-23 | tabular-foundation-model | Two-stage/hurdle TabPFN on zero-inflated counts **CONFIRMED** at all three dispersion levels (#662) | `2b2bf573` (#662, landed 9 Dec); `docs/experiments/zero-inflation/ZERO_INFLATION_HURDLE_RESULT.md` |
 | 2026-11-23 | tabular-foundation-model | Paper-facing fine-tuning results matrix; classification calibration **CONFIRMED** (slope 0.941–1.005) | `56a9a3bf` (#739), `d82b82a7` (#745); `docs/shared/FINETUNING_RESULTS_MATRIX.md`, `docs/experiments/frontier-benchmark/calibration_classification.md` |
+| 2026-11-24 | ADSWP TFM programme | York Actuarial Society event | Programme record (date supplied by the team, 2026-12-21); no public event page recorded |
 | 2026-11-24/29 | tabular-foundation-model | Evidence budget accepted (#584/#694); Phase 2 primary log-loss estimand reported; training-row ladder added to matrix | `ce46300b`, `1d4e14d0`, `b61dce21` |
 | 2026-12-02 | tfm-benchmarking-finetuning | Archive re-pin and cut to the paper's three lines; replication notebook layer added; manuscript snapshot committed | commits `2ebd95a` (v1.4.0), `4072020`, `d4898a7` |
+| 2026-12-02 | ADSWP TFM programme | RSS Business & Industry Section presentation: “Tabular Foundation Models: A New Benchmark for Predictive Modelling?” — Dr Cillian Williamson and Scott Hawes, online, 14:00–15:00 UK | [RSS event page](https://rss.org.uk/training-events/events/events-2026/section-groups/tabular-foundation-models-a-new-benchmark-for-pred) |
 | 2026-12-04 | tabular-foundation-model | Dataset review across lapse, frequency and severity published (#772/#773) | `98a8cb0e`; `docs/shared/DATASET_REVIEW.md` |
 | 2026-12-04 | tfm-benchmarking-finetuning | Dataset review imported; `uslapseagent` caveat stated; proof PDF built in CI | commits `48b81cff`, `10e3c775`, `cfa9888b` |
 | 2026-12-08 | tfm-benchmarking-finetuning | Paper release `v1.5.0`: fair-test frequency/severity results, omissions register, scoped lapse claims, rebuilt PDF | commit `52daa69`; tag `v1.5.0` |
