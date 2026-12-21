@@ -85,9 +85,22 @@ run_evidence() {
   # Committed drift *and* pending drift. A staged `git add -A` of a deleted log is invisible to
   # a commit-range diff, which is exactly how one such deletion reached a commit. Untracked
   # files are excluded on purpose: mock runs write scratch under outputs/ every time.
+  # EVIDENCE_PENDING=staged limits "pending" to the index: the pre-commit hook judges what the
+  # commit will carry, not unrelated edits already sitting in the worktree.
   local changed pending
   changed="$(git diff --name-status "${base}"...HEAD -- "${EVIDENCE_TREES[@]}")"
-  pending="$(git status --porcelain --untracked-files=no -- "${EVIDENCE_TREES[@]}")"
+  case "${EVIDENCE_PENDING:-worktree}" in
+    worktree)
+      pending="$(git status --porcelain --untracked-files=no -- "${EVIDENCE_TREES[@]}")"
+      ;;
+    staged)
+      pending="$(git diff --cached --name-status -- "${EVIDENCE_TREES[@]}")"
+      ;;
+    *)
+      echo "check.sh: unknown EVIDENCE_PENDING='${EVIDENCE_PENDING:-}' (expected worktree or staged)" >&2
+      return 1
+      ;;
+  esac
   if [ -z "$changed" ] && [ -z "$pending" ]; then
     echo "evidence trees unchanged"
     return 0
