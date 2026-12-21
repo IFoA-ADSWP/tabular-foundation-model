@@ -31,9 +31,13 @@ def run(args, path=None, cwd=None, extra_env=None):
     # `all` includes the evidence check. Defaulting its base to HEAD keeps these tests
     # independent of whichever refs the ambient checkout happens to have, and clearing the
     # override keeps them independent of the caller's environment -- otherwise a gate run with
-    # EVIDENCE_CHANGE_OK=1 makes the tests that assert refusal silently pass instead.
+    # EVIDENCE_CHANGE_OK=1 makes the tests that assert refusal silently pass instead. The
+    # dispatch tests also run in the real checkout, so default EVIDENCE_PENDING=staged keeps
+    # them off the developer's dirty outputs/results tree; tests of the default worktree mode
+    # pass EVIDENCE_PENDING=worktree explicitly.
     env.setdefault("EVIDENCE_BASE", "HEAD")
     env.pop("EVIDENCE_CHANGE_OK", None)
+    env["EVIDENCE_PENDING"] = "staged"
     if path is not None:
         env["PATH"] = path
     if extra_env:
@@ -234,6 +238,55 @@ def test_evidence_sees_a_staged_change_that_is_not_committed(tmp_path):
         extra_env={"EVIDENCE_BASE": "origin/main"},
     )
     assert result.returncode == 1, result.stdout + result.stderr
+
+
+def test_evidence_worktree_mode_sees_an_unstaged_change(tmp_path):
+    repo, _ = evidence_repo(tmp_path)
+    (repo / "outputs" / "meta.json").write_text('{"unstaged": true}\n')
+
+    result = run(
+        ["evidence"], path=str(toolchain(tmp_path)), cwd=repo,
+        extra_env={"EVIDENCE_BASE": "origin/main", "EVIDENCE_PENDING": "worktree"},
+    )
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "meta.json" in result.stderr
+
+
+def test_evidence_staged_mode_ignores_an_unstaged_worktree_change(tmp_path):
+    """The pre-commit hook judges the index, not unrelated dirty files already in the tree."""
+    repo, _ = evidence_repo(tmp_path)
+    (repo / "outputs" / "meta.json").write_text('{"unstaged": true}\n')
+
+    result = run(
+        ["evidence"], path=str(toolchain(tmp_path)), cwd=repo,
+        extra_env={"EVIDENCE_BASE": "origin/main", "EVIDENCE_PENDING": "staged"},
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "unchanged" in result.stdout
+
+
+def test_evidence_staged_mode_sees_a_staged_change(tmp_path):
+    repo, git = evidence_repo(tmp_path)
+    (repo / "outputs" / "meta.json").write_text('{"staged": true}\n')
+    git("add", "-A")
+
+    result = run(
+        ["evidence"], path=str(toolchain(tmp_path)), cwd=repo,
+        extra_env={"EVIDENCE_BASE": "origin/main", "EVIDENCE_PENDING": "staged"},
+    )
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "meta.json" in result.stderr
+
+
+def test_evidence_rejects_an_unknown_pending_mode(tmp_path):
+    repo, _ = evidence_repo(tmp_path)
+
+    result = run(
+        ["evidence"], path=str(toolchain(tmp_path)), cwd=repo,
+        extra_env={"EVIDENCE_BASE": "origin/main", "EVIDENCE_PENDING": "elsewhere"},
+    )
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "EVIDENCE_PENDING" in result.stderr
 
 
 def test_evidence_allows_a_deliberate_change_when_named(tmp_path):
