@@ -4,7 +4,7 @@ One file per task: `docs/plans/<task>.md`. Write it **before** non-trivial work,
 change. A plan outranks a fresh ticket — check this directory before speccing or building, because the ticket
 you are about to write may already be covered.
 
-**This index is the only map.** Of the 123 plans, 119 are linked from no other document; a handful are
+**This index is the only map.** Of the 124 plans, 120 are linked from no other document; a handful are
 mentioned elsewhere.
 
 Each row carries the plan's own first heading, so the index cannot drift from the file it points at. The
@@ -17,12 +17,13 @@ since merged, and the pull request that merged it is the record of what happened
 the fact: a plan that says proposed stays that way unless its author amends it, because rewriting the status
 of a plan after the data would make the trail say something it did not.
 
-## Current, agreed or implemented — 108 plans
+## Current, agreed or implemented — 109 plans
 
 Newest first, by ticket number where the filename carries one.
 
 | Plan | What it settles |
 | --- | --- |
+| [`823-d5-verdict-edges.md`](823-d5-verdict-edges.md) | D5 verdict and record edges (#823) |
 | [`827-seam-audit.md`](827-seam-audit.md) | close the box-environment seam the audit missed (#827) |
 | [`826-seed-range-guards.md`](826-seed-range-guards.md) | seed-range guards on the paid path and pilot runner (#826) |
 | [`824-d5-category-encoding.md`](824-d5-category-encoding.md) | fit D5 category codes on train and map test through them (#824) |
