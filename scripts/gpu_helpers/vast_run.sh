@@ -431,6 +431,13 @@ BOOTSTRAP_RC=""
 # Carried into the run record (and so the ledger), not only the log.
 RUN_OUTCOME=""
 RUN_OUTCOME_REASON=""
+# Record a launcher-side failure without clobbering a bootstrap/abort reason already set.
+fail_outcome() {
+    if [ -z "$RUN_OUTCOME" ] || [ "$RUN_OUTCOME" = "ran" ]; then
+        RUN_OUTCOME="failed"
+        RUN_OUTCOME_REASON="$1"
+    fi
+}
 # Recorded so a host that successfully pulls this image can be reused: a warm
 # image cache is what separates the pulls that completed from the ones that stalled.
 MACHINE_ID=""; HOST_ID=""
@@ -547,6 +554,10 @@ record_run() {
     local end="${T_END:-$(date -u +%s)}"
     local wall_s=$(( end - T_CREATE ))
     [ "$wall_s" -lt 0 ] && wall_s=0
+    if [ -z "$RUN_OUTCOME" ]; then
+        RUN_OUTCOME="failed"
+        RUN_OUTCOME_REASON="${ABORT_REASON:-launch ended before the bootstrap ran}"
+    fi
 
     mkdir -p "$OUTDIR"
 
@@ -1162,8 +1173,7 @@ else
     stall_abort() {
         ABORT_REASON="$1"
         RUN_RC=1
-        RUN_OUTCOME="failed"
-        RUN_OUTCOME_REASON="$1"
+        fail_outcome "$1"
         echo "WARNING: $1" >&2
         if grep -aqE '^########## EMIT |^__ARTIFACTS_INFO__' "$RUN_OUT" 2>/dev/null; then
             KEEP=1
@@ -1186,8 +1196,7 @@ else
             echo "       payload. The box is released. Re-run from a clone that nothing prunes." >&2
             ABORT_RELEASE=1
             RUN_RC=1
-            RUN_OUTCOME="failed"
-            RUN_OUTCOME_REASON="the launch's checkout at $REPO_DIR vanished"
+            fail_outcome "the launch's checkout at $REPO_DIR vanished"
             break
         fi
         NOW_S="$(date -u +%s)"
@@ -1298,7 +1307,13 @@ except Exception:
         # The terminal result is the only thing that says what happened (#425). Missing,
         # unrecognised, or non-zero is a failure -- fail closed rather than trusting the poll.
         RESULT_LINE="$(grep -a '^########## BOOTSTRAP RESULT ' "$RUN_OUT" 2>/dev/null | tail -1)"
-        if [ -z "$RESULT_LINE" ]; then
+        RESULT_COUNT="$(grep -ac '^########## BOOTSTRAP RESULT ' "$RUN_OUT" 2>/dev/null || true)"
+        if [ "${RESULT_COUNT:-0}" -gt 1 ]; then
+            RUN_RC=1
+            RUN_OUTCOME="failed"
+            RUN_OUTCOME_REASON="multiple terminal result markers in the log (fail closed)"
+            echo "REFUSING: multiple bootstrap result markers in the log (fail closed)." >&2
+        elif [ -z "$RESULT_LINE" ]; then
             RUN_RC=1
             RUN_OUTCOME="failed"
             RUN_OUTCOME_REASON="no terminal result marker in the log (fail closed)"
@@ -1335,8 +1350,7 @@ except Exception:
         echo "         completion, so this batch's compute is being discarded. Re-run with fewer" >&2
         echo "         seeds, or --poll-minutes N above the measured runtime." >&2
         RUN_RC=1
-        RUN_OUTCOME="failed"
-        RUN_OUTCOME_REASON="bootstrap did not report BOOTSTRAP FINISHED within ${POLL_MINUTES} min"
+        fail_outcome "bootstrap did not report BOOTSTRAP FINISHED within ${POLL_MINUTES} min"
     fi
     if [ "$PRIMARY_MODE" = 1 ]; then
         # A capture arrives in chunks because no single window can hold it. Assemble here; a
@@ -1355,6 +1369,7 @@ except Exception:
             cp -R "$CHUNKS_DIR" "$OUTDIR/runs/$RUN_STAMP/chunks" 2>/dev/null || true
             : > "$ARTIFACTS_RAW"
             RUN_RC=1
+            fail_outcome "capture payload incomplete"
         fi
     fi
     echo "--- log tail ---"
@@ -1451,6 +1466,9 @@ case "$ART_RC" in
        RUN_RC=1 ;;
     *) echo "WARNING: artifact verification exited $ART_RC" >&2 ;;
 esac
+if [ "$ART_RC" -ge 5 ] && [ "$ART_RC" -le 8 ]; then
+    fail_outcome "artifact verification refused (rc=$ART_RC)"
+fi
 # A fair-test capture is an hour of paid fits, so a refused transfer keeps the instance rather
 # than destroying the evidence with the fault (#564).
 if [ "$PRIMARY_MODE" = 1 ] && [ "$ART_RC" -ne 0 ] && [ "$ABORT_RELEASE" -ne 1 ]; then
@@ -1471,6 +1489,7 @@ fi
 if { [ -n "$BENCHMARK" ] || [ -n "$FAIRTEST" ]; } && [ "$ART_RC" -ne 0 ]; then
     echo "REFUSING: the $([ -n "$BENCHMARK" ] && echo benchmark || echo fair-test) payload did not arrive intact (rc=$ART_RC)." >&2
     RUN_RC=1
+    fail_outcome "payload did not arrive intact (rc=$ART_RC)"
 fi
 
 echo

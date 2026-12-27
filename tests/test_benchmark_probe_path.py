@@ -200,13 +200,14 @@ STUB_NVIDIA_SMI = "#!/bin/bash\necho 'NVIDIA RTX PRO 4000, 49140 MiB, 550.54'\n"
 STUB_PYTHON3 = """#!/bin/bash
 printf '%s\\n' "$*" >> "$TFM_TEST_ARGV"
 if [ -n "${TFM_TEST_FAIL_MEASURE:-}" ]; then
-  case "$*" in *benchmark_regressor_fit.py*) exit 1 ;; esac
+  case "$*" in *benchmark_regressor_fit.py*) exit "${TFM_TEST_FAIL_MEASURE}" ;; esac
 fi
 if [ "${TFM_TEST_FAIL_PREFLIGHT:-0}" = "1" ]; then
   case "$*" in *TABPFN_AUTH_OK*) exit 1 ;; esac
 fi
 case "$*" in
   *run_fair_test.py*--gate*)
+    [ -n "${TFM_TEST_FAIL_GATE:-}" ] && exit "${TFM_TEST_FAIL_GATE}"
     mkdir -p results
     printf '%s\\n' '{"frequency_french": {"folds": 5, "mean": 1.0, "sd": 0.1, "mde": 0.125}}' \
       > "results/resolution_gate_${TFM_RUN_STAMP}.json"

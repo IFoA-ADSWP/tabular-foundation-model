@@ -38,9 +38,11 @@ half. #425's acceptance list is the contract.
 ## Verification
 
 - New `tests/test_bootstrap_outcome.py`: clean launch records `ran` and exits 0; refused /
-  failed / missing / unrecognised / `ran`-with-non-zero-rc all exit non-zero and record
-  outcome and reason; the real bootstrap emits `refused` with the preflight reason on a
-  stubbed preflight failure and `ran` on a clean benchmark exit.
+  failed / missing / unrecognised / duplicate result markers and `ran`-with-non-zero-rc all
+  exit non-zero and record outcome and reason; a stalled box kept for its capture keeps the
+  stall reason; a refused payload records `failed`, not `ran`; the real bootstrap emits
+  `refused` with the preflight reason on a stubbed preflight failure, `failed` for a benchmark
+  or gate child exiting 2/3 (not `refused`), and `ran` on a clean benchmark exit.
 - `pytest tests/test_bootstrap_outcome.py tests/test_pilot2_seed_passthrough.py
   tests/test_benchmark_probe_path.py tests/test_launch_ceilings.py tests/test_gpu_ledger.py -q`
 - `shellcheck --severity=warning scripts/gpu_helpers/*.sh` and `./scripts/check.sh` green.

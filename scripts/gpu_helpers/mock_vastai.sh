@@ -182,6 +182,8 @@ JSON
           fi
           touch "$MOCK_STATE_DIR/stalled_once"
           echo "########## FAIRTEST primary severity_french ##########"
+          [ "${MOCK_STALL_WITH_EMIT:-0}" = "1" ] && \
+              echo "########## EMIT severity_french (20261227T000000Z) ##########"
           echo "fitting..."
           exit 0
       fi
@@ -266,6 +268,9 @@ JSON
       # overrides it to model a refused/failed bootstrap, or sets MOCK_NO_RESULT=1 to omit it
       # and prove the launcher fails closed.
       if [ "${MOCK_NO_RESULT:-0}" != "1" ]; then
+          if [ "${MOCK_RESULT_TWICE:-0}" = "1" ]; then
+              echo "########## BOOTSTRAP RESULT outcome=failed rc=1 reason=earlier failure ##########"
+          fi
           echo "########## BOOTSTRAP RESULT outcome=${MOCK_BOOTSTRAP_OUTCOME:-ran} rc=${MOCK_BOOTSTRAP_RC:-0} reason=${MOCK_BOOTSTRAP_REASON:-completed} ##########"
       fi
       echo "BOOTSTRAP FINISHED"

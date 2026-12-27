@@ -159,3 +159,90 @@ def test_the_bootstrap_reports_ran_on_a_clean_exit(tmp_path):
         "########## BOOTSTRAP RESULT outcome=ran rc=0 reason=completed ##########"
         in result.stdout
     ), combined
+
+
+def test_a_benchmark_child_exit_2_is_failed_not_refused(tmp_path):
+    """A child's exit 2/3 is work that failed, not the bootstrap refusing before work."""
+    result, _, _ = _run_bootstrap(
+        tmp_path, BENCHMARK="regressor-fit", TFM_TEST_FAIL_MEASURE="2"
+    )
+    combined = result.stdout + result.stderr
+
+    assert result.returncode == 2, combined
+    assert "BOOTSTRAP RESULT outcome=failed rc=2 reason=benchmark rc=2" in combined, combined
+
+
+def test_a_gate_child_exit_3_is_failed_not_refused(tmp_path):
+    result, _, _ = _run_bootstrap(tmp_path, FAIRTEST="gate", TFM_TEST_FAIL_GATE="3")
+    combined = result.stdout + result.stderr
+
+    assert result.returncode == 3, combined
+    assert "BOOTSTRAP RESULT outcome=failed rc=3 reason=fairtest gate rc=3" in combined, combined
+
+
+def test_multiple_result_markers_fail_closed(tmp_path):
+    _, result = _launch(
+        tmp_path,
+        "--arms", "A_raw",
+        extra_env={"MOCK_RESULT_TWICE": "1"},
+    )
+    combined = result.stdout + result.stderr
+
+    assert result.returncode != 0, combined
+    assert "multiple bootstrap result markers" in combined, combined
+    record = _record(tmp_path)
+    assert record["outcome"] == "failed"
+    assert "multiple terminal result markers" in record["outcome_reason"]
+
+
+def test_a_stall_with_a_capture_records_the_stall_reason(tmp_path):
+    """A captured box kept after a stall must not have its reason overwritten by the ceiling."""
+    _, result = _launch(
+        tmp_path,
+        "--fairtest", "primary",
+        "--poll-minutes", "240",
+        extra_env={
+            "TFM_POLL_SECONDS": "0",
+            "TFM_POLL_DEADLINE_SECS": "20",
+            "STALL_SECONDS": "2",
+            "BOOT_SECONDS": "0",
+            "MOCK_STALL": "1",
+            "MOCK_STALL_WITH_EMIT": "1",
+        },
+    )
+    combined = result.stdout + result.stderr
+
+    assert result.returncode == 1, combined
+    record = _record(tmp_path)
+    assert record["outcome"] == "failed"
+    assert "written nothing" in record["outcome_reason"], record["outcome_reason"]
+    assert "did not report BOOTSTRAP FINISHED" not in record["outcome_reason"]
+
+
+def test_a_refused_payload_verification_records_failed_not_ran(tmp_path):
+    _, result = _launch(tmp_path, "--benchmark", "regressor-fit")
+    combined = result.stdout + result.stderr
+
+    assert result.returncode == 1, combined
+    record = _record(tmp_path)
+    assert record["outcome"] == "failed"
+    assert "artifact verification refused (rc=7)" in record["outcome_reason"]
+
+
+def test_a_refused_result_with_zero_rc_still_fails(tmp_path):
+    _, result = _launch(
+        tmp_path,
+        "--arms", "A_raw",
+        extra_env={
+            "MOCK_BOOTSTRAP_OUTCOME": "refused",
+            "MOCK_BOOTSTRAP_RC": "0",
+            "MOCK_BOOTSTRAP_REASON": "stopped before work",
+        },
+    )
+    combined = result.stdout + result.stderr
+
+    assert result.returncode != 0, combined
+    assert "REFUSING: bootstrap reported outcome=refused rc=0" in combined, combined
+    record = _record(tmp_path)
+    assert record["outcome"] == "refused"
+    assert record["outcome_reason"] == "stopped before work"

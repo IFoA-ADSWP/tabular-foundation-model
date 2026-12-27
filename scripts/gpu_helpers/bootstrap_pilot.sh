@@ -67,24 +67,25 @@ echo "============================================================"
 # bills out the ceiling (a 60-minute leak). A trap makes both markers structural.
 _BOOTSTRAP_DONE=0
 BOOTSTRAP_REASON=""
+b_out=""
 finish() {
     local rc=$?
-    local o=failed r="exited rc=$rc"
+    local o="${b_out:-failed}" r="exited rc=$rc"
     [ "$_BOOTSTRAP_DONE" -eq 1 ] && return 0
     _BOOTSTRAP_DONE=1
-    case "$rc" in 0) o=ran; r=completed ;; 2|3) o=refused ;; esac
+    case "$rc" in
+        0) [ -n "$b_out" ] || o=ran; r=completed ;;
+        2|3) [ -n "$b_out" ] || o=refused ;;
+    esac
     echo
     echo "########## BOOTSTRAP RESULT outcome=$o rc=$rc reason=${BOOTSTRAP_REASON:-$r} ##########"
     echo "BOOTSTRAP FINISHED"
 }
 trap finish EXIT
 
-# ---- 0b. Validate the mode BEFORE the paid work ----
-# Deliberately after the completion trap and before the GPU check, deps and weight fetch: a
-# typo, or a launch that names a frame alongside a mode, must still emit BOOTSTRAP FINISHED
-# (or the launcher polls out its whole ceiling and destroys the instance) but must not install
-# dependencies or download a checkpoint first. These are the same two checks the launcher makes
-# for free; this copy is authoritative when the script is run directly on a box.
+# ---- 0b. Validate the mode BEFORE the paid work (after the trap, so a refusal still emits) ----
+# A bad mode must not install deps or download a checkpoint; this copy is authoritative on a
+# box. These are the same two checks the launcher makes for free.
 if [ -n "$BENCHMARK" ]; then
     case "$BENCHMARK" in
         regressor-fit) ;;
@@ -400,6 +401,7 @@ if [ -n "$BENCHMARK" ]; then
     python3 scripts/benchmarks/benchmark_regressor_fit.py --measure --out "$BENCH_RECORD"
     BENCH_RC=$?
     if [ "$BENCH_RC" -ne 0 ]; then
+        b_out=failed
         BOOTSTRAP_REASON="benchmark rc=$BENCH_RC"
         echo "########## BENCHMARK EXITED rc=$BENCH_RC (no measurement record) ##########" >&2
     fi
@@ -427,6 +429,7 @@ if [ "$FAIRTEST" = "gate" ]; then
     python3 scripts/run_fair_test.py --gate --out-root results --run-id "$FT_STAMP"
     FT_RC=$?
     if [ "$FT_RC" -ne 0 ]; then
+        b_out=failed
         BOOTSTRAP_REASON="fairtest gate rc=$FT_RC"
         echo "########## FAIRTEST EXITED rc=$FT_RC (no gate summary) ##########" >&2
     fi
