@@ -1,11 +1,11 @@
 # D5 — why the linear method beats TabPFN on `eudirectlapse`
 
-> **Status:** **current — negative result**, 2026-11-06. **Question:** why does the linear method beat
+> **Status:** **current — negative result**, 2026-11-06 (prose cleanup 2026-12-27, #825). **Question:** why does the linear method beat
 > TabPFN on `eudirectlapse`, and is the deficit a missing feature or a wrong functional form?
 > **Design:** D5 / ticket #306. **Evidence:** `scripts/eval/lapse_benchmark_v1/results_per_split.csv`
 > (reproduction), `scripts/diagnostics/d5_eudirectlapse.py` (regimes, ladder),
 > `scripts/diagnostics/d1_profiling.py` (profile).
-> **Verdict:** **at the 2,000-row working set the gap does not establishedly exist, so this experiment
+> **Verdict:** **at the 2,000-row working set the gap is not established, so this experiment
 > cannot explain it.** The five-seed version of the same run reported a gap of +0.0205 and a clean
 > mechanism; sixty-six seeds report +0.0054 with an interval covering zero. The mechanism story was
 > measured on a gap that is not there at this resolution.
@@ -58,10 +58,11 @@ extra sixty-one.
 evidence records.
 
 **The version boundary, measured rather than argued around.** The regimes were first run at `v2_5` —
-the repo pin is `tabpfn>=6,<7`, and 6.4.1 enumerates only `V2` and `V2_5` — and then re-run at
+the repo pin then was `tabpfn>=6,<7`, and 6.4.1 enumerates only `V2` and `V2_5` — and then re-run at
 **`v3_default`** by installing `tabpfn` 8.5.0 in an isolated environment and loading the gated
-`tabpfn-v3-classifier-v3_default.ckpt` (`sha256 d0d865d5…`, 212 MB). The label in each record is
-derived from the checkpoint that actually loaded, per ADR 0003.
+`tabpfn-v3-classifier-v3_default.ckpt` (`sha256 d0d865d54dfbc524f5703104be90620182dca7e5fb2c16de72e9959ea18f3988`,
+212 MB). The record's `model_version`, checkpoint and sha256 are the package-resolved values for the
+checkpoint it loads (ADR 0003), never a filename guess made by this tool.
 
 That correction mattered: **`v2_5` overstated the benchmark gap**, and the `v3_default` run is the one
 this document reports. A 1,500-row fit costs 46 s on MPS against 21 s at v2.5, so the line the
@@ -115,11 +116,21 @@ carried by §1.
 refitted in every cell. The linear model's column is unaffected by the TabPFN version, so only the
 right-hand side moves between runs.
 
-| Regime | Linear | TabPFN `v3`, 5 seeds | TabPFN `v3`, **66 seeds** | Δ 5 seeds | Δ **66 seeds** |
-|---|---|---|---|---|---|
-| `benchmark` | 0.5949 | 0.5650 | 0.5896 | +0.0205 ± 0.0069 | **+0.0054 ± 0.0033** |
-| `engineered` | 0.5947 | 0.5816 | 0.5962 | +0.0037 ± 0.0026 | **−0.0015 ± 0.0011** |
-| `glm_top5` | 0.5701 | 0.5611 | — | +0.0090 ± 0.0176 | not run |
+Five seeds (`v3_default`):
+
+| Regime | Linear | TabPFN `v3` | Δ (linear − TabPFN) |
+|---|---|---|---|
+| `benchmark` | 0.5855 | 0.5650 | +0.0205 ± 0.0069 |
+| `engineered` | 0.5853 | 0.5816 | +0.0037 ± 0.0026 |
+| `glm_top5` | 0.5701 | 0.5611 | +0.0090 ± 0.0176 |
+
+Sixty-six seeds (`v3_default`):
+
+| Regime | Linear | TabPFN `v3` | Δ (linear − TabPFN) |
+|---|---|---|---|
+| `benchmark` | 0.5949 | 0.5896 | **+0.0054 ± 0.0033** |
+| `engineered` | 0.5947 | 0.5962 | **−0.0015 ± 0.0011** |
+| `glm_top5` | — | — | not run |
 
 **The five-seed estimate was wrong by four-fold.** The benchmark gap is `+0.0054` at sixty-six seeds,
 not `+0.0205`: the first five seeds happened to include several large positive cases, and a five-seed
@@ -227,17 +238,24 @@ None of these is authorised here.
 
 ## Reproduction
 
-```
-# On the programme's line: tabpfn 8.5.0 + the gated v3 checkpoint (212 MB).
-TABPFN_MODEL_PATH=~/.cache/tabpfn/tabpfn-v3-classifier-v3_default.ckpt \
-  python scripts/diagnostics/d5_eudirectlapse.py --run-id <id> \
-  --regime benchmark --regime engineered --seed-range 42-107      # 66 seeds, ~100 min, $0
+```bash
+# From the repo root, in the repo environment (requirements.lock pins tabpfn 8.5.0):
+./scripts/bootstrap_dev.sh
+# Fetch the gated v3 classifier checkpoint once (212 MB, sha256
+# d0d865d54dfbc524f5703104be90620182dca7e5fb2c16de72e9959ea18f3988); it lands in the
+# TabPFN cache: $XDG_CACHE_HOME/tabpfn on Linux, ~/Library/Caches/tabpfn on macOS.
+.venv/bin/python scripts/gpu_helpers/fetch_weights.py
+# Point at the cache path explicitly (or pass --model-path); adjust for your cache.
+CKPT="${XDG_CACHE_HOME:-$HOME/.cache}/tabpfn/tabpfn-v3-classifier-v3_default.ckpt"  # Linux
+# CKPT="$HOME/Library/Caches/tabpfn/tabpfn-v3-classifier-v3_default.ckpt"            # macOS
+TABPFN_MODEL_PATH="$CKPT" .venv/bin/python scripts/diagnostics/d5_eudirectlapse.py --run-id <id> \
+  --regime benchmark --regime engineered --seed-range 42-107      # 2 regimes, 66 seeds, ~100 min, $0
 ```
 
-`--model-path` (or `TABPFN_MODEL_PATH`) selects the checkpoint, and the record's `model_version` is
-derived from **the checkpoint that loaded**, with its sha256 — not from the package version and not
-from what was asked for. `--seed-range A-B` sets the seed count; the default five cannot resolve an
-effect of 0.002.
+`--model-path` (or `TABPFN_MODEL_PATH`) selects the checkpoint; a checkpoint filename in the cache
+is accepted. The record's `model_version`, checkpoint and sha256 are the package-resolved values for
+the checkpoint it loads, per ADR 0003 — not a filename guess and not the package version.
+`--seed-range A-B` sets the seed count; the default five cannot resolve an effect of 0.002.
 
 The record is written under `outputs/diagnostics/d5_eudirectlapse/<id>/` and is **git-ignored**, as
 D1–D3's are: runtime evidence, reproducible from the command and seed rather than from a diff.
