@@ -165,6 +165,54 @@ def test_coded_maps_test_only_and_missing_levels_to_zero(d5):
     assert X_test[:, region].tolist() == [0.0, 0.0, 0.0]
 
 
+def test_engineered_regime_hands_both_halves_one_codebook(d5, monkeypatch):
+    frame = _toy_frame()
+    train, test = frame.iloc[:200], frame.iloc[200:]
+    calls = []
+    original = d5.coded
+
+    def spy(input_frame, categories=None):
+        calls.append(categories)
+        return original(input_frame, categories)
+
+    monkeypatch.setattr(d5, "coded", spy)
+    d5.regime_frame(train, test, "engineered")
+
+    assert len(calls) == 2, calls
+    assert calls[0] is not None
+    assert calls[0] is calls[1]
+
+
+def test_run_regimes_encodes_test_with_the_train_codebook(d5, monkeypatch):
+    frame = _toy_frame()
+    calls = []
+    original = d5.coded
+
+    def spy(input_frame, categories=None):
+        calls.append(categories)
+        return original(input_frame, categories)
+
+    class FakeModel:
+        def fit(self, X, y):
+            return self
+
+        def predict_proba(self, X):
+            return np.column_stack([np.full(len(X), 0.5), np.full(len(X), 0.5)])
+
+    monkeypatch.setattr(d5, "coded", spy)
+    monkeypatch.setattr(d5, "_split", lambda data, seed: (data.iloc[:200], data.iloc[200:]))
+    monkeypatch.setattr(d5, "_tabpfn", lambda model_path=None: FakeModel())
+    monkeypatch.setattr(d5, "_logit", lambda X, y: np.zeros(len(X)))
+    monkeypatch.setattr(d5, "_auc", lambda scores, X, y: 0.5)
+
+    d5.run_regimes(frame, regimes=("benchmark",), seeds=(1, 2))
+
+    assert len(calls) == 4, calls
+    for index in (0, 2):
+        assert calls[index] is not None
+        assert calls[index] is calls[index + 1]
+
+
 def test_benchmark_regime_is_the_identity(d5):
     frame = _toy_frame()
     train, test = frame.iloc[:200], frame.iloc[200:]
