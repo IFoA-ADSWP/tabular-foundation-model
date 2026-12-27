@@ -16,6 +16,11 @@ The full-data claim is real: §14.10 puts the linear method 0.0159 AUC ahead of 
 at 23,060 rows. This diagnostic set out to explain it at a 2,000-row working set, which is the cap D2
 used and the cap that keeps the work free.
 
+> **Premise note (2026-12-27, inventory #626):** the 0.0159 AUC gap quoted here is §14.10's
+> TabArena-harness figure. In the frontier harness it **did not reproduce** (§17.3): on identical
+> folds a fairly encoded one-hot LR scores 0.6271 against TabPFN v3 0.6331 and v3.5 0.6367. This
+> diagnostic's null at 2,000 rows is consistent with §17.3; read the question through §17.
+
 **It could not, because the gap does not reproduce at that cap.** Sixty-six seeds, `v3_default`:
 
 | Regime | Linear | TabPFN | Δ (linear − TabPFN) | 95% interval | TabPFN ahead |

@@ -6,6 +6,11 @@ insurance-native metrics **from stored per-fold predictions** — no refits, no 
 calls. Extends the metric layer of `insurance_frontier_benchmark_spec.md` (D4) and the
 statistics conventions of `frontier_auc_brier_rescore_spec.md` (§14.11 pattern).
 
+> **Superseded in part (2026-12-27, inventory #626):** the `bemtl97_amount` motivation and
+> alt-metric rows here were computed with the `nclaims` target leak. Master report §22.6
+> supersedes those rows (clean: RMSE loss 1.4–2.6%, not ~50%; §22.4); do not cite the leaky gaps or
+> alt-metric rows. The metric definitions and the other datasets are unaffected.
+
 ## 1. Motivation
 
 Regression/severity datasets are currently scored on a single metric each — RMSE for
