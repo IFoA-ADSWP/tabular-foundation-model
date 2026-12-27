@@ -10,6 +10,7 @@ Run:  python -m pytest tests/test_d5_eudirectlapse.py -v
 from __future__ import annotations
 
 import importlib.util
+import json
 import sys
 from pathlib import Path
 
@@ -211,6 +212,27 @@ def test_run_regimes_encodes_test_with_the_train_codebook(d5, monkeypatch):
     for index in (0, 2):
         assert calls[index] is not None
         assert calls[index] is calls[index + 1]
+
+
+def test_run_regimes_single_seed_has_no_standard_error(d5, monkeypatch):
+    frame = _toy_frame()
+
+    class FakeModel:
+        def fit(self, X, y):
+            return self
+
+        def predict_proba(self, X):
+            return np.column_stack([np.full(len(X), 0.5), np.full(len(X), 0.5)])
+
+    monkeypatch.setattr(d5, "_split", lambda data, seed: (data.iloc[:200], data.iloc[200:]))
+    monkeypatch.setattr(d5, "_tabpfn", lambda model_path=None: FakeModel())
+    monkeypatch.setattr(d5, "_logit", lambda X, y: np.zeros(len(X)))
+    monkeypatch.setattr(d5, "_auc", lambda scores, X, y: 0.5)
+
+    result = d5.run_regimes(frame, regimes=("benchmark",), seeds=(1,))
+
+    assert result["benchmark"]["se_delta"] is None
+    json.dumps(result, allow_nan=False)
 
 
 def test_benchmark_regime_is_the_identity(d5):
@@ -462,11 +484,23 @@ def test_skip_regimes_does_not_refuse_an_unusable_model_path(d5, monkeypatch, tm
 # ---------------------------------------------------------------------------
 def _regime_block(deltas):
     deltas = [float(d) for d in deltas]
-    spread = np.std(deltas, ddof=1) / np.sqrt(len(deltas)) if len(deltas) > 1 else 0.0
+    if not deltas:
+        return {
+            "per_seed": [],
+            "mean_delta": None,
+            "se_delta": None,
+            "seeds_linear_ahead": 0,
+            "n_seeds": 0,
+        }
+    spread = (
+        round(float(np.std(deltas, ddof=1) / np.sqrt(len(deltas))), 6)
+        if len(deltas) > 1
+        else None
+    )
     return {
         "per_seed": [{"delta_linear_minus_tabpfn": d} for d in deltas],
         "mean_delta": round(float(np.mean(deltas)), 6),
-        "se_delta": round(float(spread), 6),
+        "se_delta": spread,
         "seeds_linear_ahead": sum(1 for d in deltas if d > 0),
         "n_seeds": len(deltas),
     }
@@ -523,6 +557,8 @@ def test_verdict_names_a_small_residual_that_still_excludes_zero(d5):
         }
     )
     assert block["conclusion"].startswith("the linear form closes most of the gap")
+    assert block["feature_coverage"] == "not evidence of feature coverage (engineered feature is circular)"
+    assert "partly supported" not in block["feature_coverage"]
 
 
 def test_verdict_says_not_tested_without_the_engineered_regime(d5):
@@ -628,6 +664,17 @@ def test_a_repeated_seed_is_refused(d5):
         d5._regime_seeds(None, "42,42")
 
 
+@pytest.mark.parametrize("bad", ["-1", "-1,42", "42,-1"])
+def test_negative_explicit_seeds_are_refused(d5, bad):
+    with pytest.raises(SystemExit, match="negative seeds"):
+        d5._regime_seeds(None, bad)
+
+
+def test_a_negative_seed_range_is_refused(d5):
+    with pytest.raises(SystemExit, match="negative seeds"):
+        d5._regime_seeds("-1-3", None)
+
+
 def test_main_forwards_the_seed_range_to_measure(d5, monkeypatch, tmp_path):
     """A flag that is parsed and not forwarded is worse than a flag that does not exist.
 
@@ -696,8 +743,73 @@ def test_verdict_does_not_claim_zero_covering_for_a_single_seed(d5):
     })
     assert block["conclusion"] == "no gap is established at this row cap"
     assert block["benchmark_gap_direction"] == "unknown"
+    assert block["benchmark_interval"] == [None, None]
     assert "fewer than two seeds" in block["reason"]
     assert "covers zero" not in block["reason"]
+    json.dumps(block, allow_nan=False)
+
+
+def test_the_interval_helpers_handle_empty_and_single_seed_arrays(d5):
+    mean, low, high = d5._mean_and_interval(np.array([], dtype=float))
+    assert np.isnan(mean) and np.isnan(low) and np.isnan(high)
+    assert d5._interval_bounds(low, high) == [None, None]
+
+    mean, low, high = d5._mean_and_interval(np.array([0.02], dtype=float))
+    assert mean == pytest.approx(0.02)
+    assert d5._interval_bounds(low, high) == [None, None]
+
+
+def test_a_single_engineered_seed_does_not_claim_a_verdict(d5):
+    for delta in (0.02, -0.02):
+        block = d5.verdict({
+            "benchmark": _regime_block([0.020, 0.022] * 20),
+            "engineered": _regime_block([delta]),
+        })
+        assert block["conclusion"] == "no verdict is established with fewer than two seeds"
+        assert block["engineered_interval"] == [None, None]
+        assert block["gap_closed_fraction"] is None
+        assert block["feature_coverage"] == "not testable here"
+        assert "fewer than two seeds" in block["reason"]
+        json.dumps(block, allow_nan=False)
+
+
+def test_a_single_authored_seed_is_unknown_not_a_failed_closure(d5):
+    block = d5.verdict({
+        "benchmark": _regime_block([0.020, 0.022] * 20),
+        "engineered": _regime_block([-0.006, 0.004] * 20),
+        "authored": _regime_block([0.001]),
+    })
+    authored = block["authored"]
+    assert authored["authored_closes_gap"] is None
+    assert authored["authored_interval"] == [None, None]
+    assert authored["gap_closed_fraction"] is None
+    assert "fewer than two authored seeds" in authored["circularity"]
+    json.dumps(block, allow_nan=False)
+
+
+def test_authored_only_single_seed_reports_insufficient_seeds(d5):
+    block = d5.verdict({
+        "benchmark": _regime_block([0.020, 0.022] * 20),
+        "authored": _regime_block([0.001]),
+    })
+    assert block["conclusion"] == "no verdict is established with fewer than two seeds"
+    assert block["feature_coverage"] == "not testable here"
+    assert block["authored"]["authored_closes_gap"] is None
+    assert block["authored"]["authored_interval"] == [None, None]
+    assert block["authored"]["gap_closed_fraction"] is None
+    json.dumps(block, allow_nan=False)
+
+
+def test_verdict_with_empty_per_seed_is_json_safe(d5):
+    block = d5.verdict({
+        "benchmark": _regime_block([]),
+        "engineered": _regime_block([]),
+        "authored": _regime_block([]),
+    })
+    assert block["engineered_interval"] == [None, None]
+    assert block["authored"]["authored_interval"] == [None, None]
+    assert block["authored"]["authored_closes_gap"] is None
+    json.dumps(block, allow_nan=False)
 
 
 def test_the_t_interval_uses_the_actual_degrees_of_freedom(d5):
@@ -719,6 +831,8 @@ def test_verdict_reports_a_reversal_as_parity_not_a_win(d5):
     })
     assert block["conclusion"].startswith("the engineered gap reverses")
     assert "parity" in block["reason"]
+    assert block["feature_coverage"] == "not evidence of feature coverage (engineered feature is circular)"
+    assert "supported at this resolution" not in block["feature_coverage"]
 
 
 def test_a_multi_seed_run_does_not_stamp_a_single_split_seed(d5, monkeypatch, tmp_path):
@@ -813,6 +927,35 @@ def test_authored_only_reports_no_gap_rather_than_a_failure_to_close(d5):
 def test_authored_only_without_a_benchmark_says_so(d5):
     block = d5.verdict({"authored": _regime_block([0.01] * 10)})
     assert block["conclusion"] == "the authored regime ran without a comparator"
+
+
+def test_authored_only_does_not_call_a_residual_closure(d5):
+    block = d5.verdict({
+        "benchmark": _regime_block([0.020, 0.022] * 20),
+        "authored": _regime_block([0.015, 0.016] * 20),
+    })
+    assert block["authored"]["authored_closes_gap"] is False
+    assert block["authored"]["gap_closed_fraction"] == pytest.approx(0.26, abs=0.02)
+    assert block["conclusion"] == "the authored summary does not close the gap"
+    assert block["feature_coverage"] == "not supported by the authored summary"
+    assert block["benchmark_interval"] is not None
+    assert block["benchmark_gap_direction"] == "linear"
+    assert block["benchmark_gap_favours_linear"] is True
+    json.dumps(block, allow_nan=False)
+
+
+def test_authored_only_closure_carries_the_benchmark_interval_and_direction(d5):
+    block = d5.verdict({
+        "benchmark": _regime_block([0.020, 0.022] * 20),
+        "authored": _regime_block([0.001, -0.001] * 20),
+    })
+    assert block["conclusion"] == "the authored summary closes the gap"
+    assert block["feature_coverage"] == "supported without circularity"
+    assert block["benchmark_interval"] is not None
+    assert all(bound > 0 for bound in block["benchmark_interval"])
+    assert block["benchmark_gap_direction"] == "linear"
+    assert block["benchmark_gap_favours_linear"] is True
+    json.dumps(block, allow_nan=False)
 
 
 def test_verdict_says_not_tested_when_neither_regime_ran(d5):

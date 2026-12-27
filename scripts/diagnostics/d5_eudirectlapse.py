@@ -482,7 +482,11 @@ def run_regimes(frame: pd.DataFrame, *, regimes: tuple[str, ...] = REGIMES,
             "mean_tabpfn_auc": round(float(np.mean([r["tabpfn_auc"] for r in per_seed])), 6),
             "mean_linear_auc": round(float(np.mean([r["linear_auc"] for r in per_seed])), 6),
             "mean_delta": round(float(deltas.mean()), 6),
-            "se_delta": round(float(deltas.std(ddof=1) / np.sqrt(len(deltas))), 6),
+            "se_delta": (
+                round(float(deltas.std(ddof=1) / np.sqrt(len(deltas))), 6)
+                if len(deltas) > 1
+                else None
+            ),
             "seeds_linear_ahead": int((deltas > 0).sum()),
             "n_seeds": len(per_seed),
         }
@@ -495,15 +499,42 @@ def _mean_and_interval(values: np.ndarray) -> tuple[float, float, float]:
     One definition because it is computed twice -- once for the engineered residual, once to ask
     whether the benchmark gap is established at all -- and two copies could drift apart in the
     number a reader is asked to trust. The critical value is computed for the actual degrees of
-    freedom (no normal-quantile fallback for larger n).
+    freedom (no normal-quantile fallback for larger n). An empty or one-seed array has no interval,
+    so both bounds are NaN (normalised to None before the record is written).
     """
     n = int(values.size)
+    if n == 0:
+        return float("nan"), float("nan"), float("nan")
     mean = float(values.mean())
     if n < 2:
         return mean, float("nan"), float("nan")
     se = float(values.std(ddof=1) / np.sqrt(n))
     margin = float(student_t.ppf(0.975, n - 1)) * se
     return mean, mean - margin, mean + margin
+
+
+def _nullable_round(value: float, digits: int = 6) -> float | None:
+    """Round a numeric for JSON, mapping NaN to None (JSON has no NaN token)."""
+    number = float(value)
+    if np.isnan(number):
+        return None
+    return round(number, digits)
+
+
+def _interval_bounds(low: float, high: float) -> list[float | None]:
+    """A JSON-safe interval: both bounds pass through the same None-if-NaN helper."""
+    return [_nullable_round(low), _nullable_round(high)]
+
+
+def _closes_zero_interval(low: float, high: float, n: int) -> bool | None:
+    """Whether a two-sided interval covers zero, or None when fewer than two seeds ran."""
+    if n < 2 or np.isnan(low) or np.isnan(high):
+        return None
+    return bool(low <= 0 <= high)
+
+
+def _regime_deltas(block: dict) -> np.ndarray:
+    return np.array([r["delta_linear_minus_tabpfn"] for r in block["per_seed"]], dtype=float)
 
 
 def _benchmark_direction(low: float, high: float) -> str:
@@ -536,29 +567,42 @@ def _verdict_without_the_circular_regime(regimes: dict) -> dict:
             "reason": "no benchmark regime, so the gap it would close is unmeasured",
         }
 
-    bench = np.array([r["delta_linear_minus_tabpfn"] for r in benchmark["per_seed"]], dtype=float)
-    _bmean, b_low, b_high = _mean_and_interval(bench)
+    bench = _regime_deltas(benchmark)
+    b_mean, b_low, b_high = _mean_and_interval(bench)
     direction = _benchmark_direction(b_low, b_high)
-    a = np.array([r["delta_linear_minus_tabpfn"] for r in authored["per_seed"]], dtype=float)
+    a = _regime_deltas(authored)
     a_mean, a_low, a_high = _mean_and_interval(a)
+    a_n = int(a.size)
+    authored_closes = _closes_zero_interval(a_low, a_high, a_n)
+    interval = _interval_bounds(a_low, a_high)
+    benchmark_interval = _interval_bounds(b_low, b_high)
 
-    authored_block = {
-        "authored_mean": round(a_mean, 6),
-        "authored_interval": [round(a_low, 6), round(a_high, 6)],
-        "authored_closes_gap": bool(a_low <= 0 <= a_high),
-        "gap_closed_fraction": (
-            None
-            if direction != "linear"
-            else round(1.0 - a_mean / float(bench.mean()), 4)
-        ),
-        "seeds_tabpfn_ahead": int((a < 0).sum()),
-        "n_seeds": int(a.size),
-        "circularity": (
+    if direction != "linear":
+        circularity = (
             "not resolvable here: no established positive benchmark gap at this row cap, so an "
             "authored summary has no gap to close"
-            if direction != "linear"
-            else "an authored summary closes it, so the deficit does not depend on the competitor"
+        )
+    elif authored_closes is None:
+        circularity = (
+            "not resolvable here: fewer than two authored seeds, so no interval is established"
+        )
+    elif authored_closes:
+        circularity = "an authored summary closes it, so the deficit does not depend on the competitor"
+    else:
+        circularity = "an established gap remains: the authored summary does not close it"
+
+    authored_block = {
+        "authored_mean": _nullable_round(a_mean),
+        "authored_interval": interval,
+        "authored_closes_gap": authored_closes,
+        "gap_closed_fraction": (
+            None
+            if direction != "linear" or a_n < 2 or not b_mean
+            else _nullable_round(1.0 - a_mean / float(b_mean), 4)
         ),
+        "seeds_tabpfn_ahead": int((a < 0).sum()),
+        "n_seeds": a_n,
+        "circularity": circularity,
     }
     if direction != "linear":
         interval_text = (
@@ -566,40 +610,72 @@ def _verdict_without_the_circular_regime(regimes: dict) -> dict:
             if direction == "unknown"
             else f"[{b_low:+.4f}, {b_high:+.4f}]"
         )
+        authored_text = (
+            "the authored regime recorded no seeds"
+            if a_n == 0
+            else f"the authored regime measured {a_mean:+.4f}"
+        )
         if direction == "tabpfn":
             conclusion = "the benchmark gap reversed at this row cap"
             reason = (
-                f"the benchmark gap is {bench.mean():+.4f} with interval {interval_text}, which "
+                f"the benchmark gap is {b_mean:+.4f} with interval {interval_text}, which "
                 "lies below zero (TabPFN is ahead); there is no positive gap for the authored "
                 "regime to close at 2,000 rows"
             )
         elif direction == "straddles":
             conclusion = "no gap is established at this row cap"
             reason = (
-                f"the benchmark gap is {bench.mean():+.4f} with interval {interval_text}, which "
-                f"covers zero; the authored regime measured {a_mean:+.4f} against it, so neither "
+                f"the benchmark gap is {b_mean:+.4f} with interval {interval_text}, which "
+                f"covers zero; {authored_text} against it, so neither "
                 "the circular nor the non-circular question has a gap to answer at 2,000 rows"
             )
         else:
             conclusion = "no gap is established at this row cap"
             reason = (
-                f"the benchmark gap has {interval_text}; the authored regime measured "
-                f"{a_mean:+.4f}, so neither question has a gap to answer at 2,000 rows"
+                f"the benchmark gap has {interval_text}; {authored_text}, so neither question "
+                "has a gap to answer at 2,000 rows"
             )
         return {
             "conclusion": conclusion,
             "feature_coverage": "not testable here",
-            "benchmark_interval": [round(b_low, 6), round(b_high, 6)],
+            "benchmark_interval": benchmark_interval,
             "benchmark_gap_direction": direction,
             "benchmark_gap_favours_linear": False,
             "authored": authored_block,
             "reason": reason,
         }
-    return {
-        "conclusion": "the authored summary closes the gap",
-        "feature_coverage": "supported without circularity",
+    linear_base = {
+        "benchmark_interval": benchmark_interval,
+        "benchmark_gap_direction": direction,
+        "benchmark_gap_favours_linear": True,
         "authored": authored_block,
-        "reason": "an authored additive feature closes an established gap; nothing from the competitor was used",
+    }
+    if authored_closes is None:
+        return {
+            **linear_base,
+            "conclusion": "no verdict is established with fewer than two seeds",
+            "feature_coverage": "not testable here",
+            "reason": (
+                "the benchmark gap is established, but the authored regime has fewer than two "
+                "seeds, so no interval is established"
+            ),
+        }
+    if authored_closes:
+        return {
+            **linear_base,
+            "conclusion": "the authored summary closes the gap",
+            "feature_coverage": "supported without circularity",
+            "reason": "an authored additive feature closes an established gap; nothing from the competitor was used",
+        }
+    return {
+        **linear_base,
+        "conclusion": "the authored summary does not close the gap",
+        "feature_coverage": "not supported by the authored summary",
+        "reason": (
+            f"the benchmark gap is established at {b_mean:+.4f}; the authored summary leaves "
+            f"{a_mean:+.4f} with interval [{a_low:+.4f}, {a_high:+.4f}], so the input alone does "
+            "not close it"
+        ),
     }
 
 
@@ -619,12 +695,12 @@ def verdict(regimes: dict) -> dict:
     if engineered is None:
         return _verdict_without_the_circular_regime(regimes)
 
-    deltas = np.array([row["delta_linear_minus_tabpfn"] for row in engineered["per_seed"]], dtype=float)
+    deltas = _regime_deltas(engineered)
     mean, low, high = _mean_and_interval(deltas)
     n = int(deltas.size)
 
     benchmark = regimes.get("benchmark")
-    benchmark_delta = float(benchmark["mean_delta"]) if benchmark else None
+    benchmark_delta = None
 
     # Does the benchmark gap itself survive at this row cap? If it does not, there is nothing for
     # the engineered regime to explain, and saying "the linear form closes it" would describe a
@@ -635,17 +711,17 @@ def verdict(regimes: dict) -> dict:
     benchmark_gap_favours_linear = None
     benchmark_direction = None
     if benchmark is not None:
-        bench = np.array([r["delta_linear_minus_tabpfn"] for r in benchmark["per_seed"]], dtype=float)
-        _bmean, b_low, b_high = _mean_and_interval(bench)
-        benchmark_interval = [
-            None if np.isnan(value) else round(value, 6) for value in (b_low, b_high)
-        ]
+        bench = _regime_deltas(benchmark)
+        b_mean, b_low, b_high = _mean_and_interval(bench)
+        recorded = benchmark.get("mean_delta")
+        benchmark_delta = _nullable_round(recorded if recorded is not None else b_mean)
+        benchmark_interval = _interval_bounds(b_low, b_high)
         benchmark_direction = _benchmark_direction(b_low, b_high)
         benchmark_gap_favours_linear = benchmark_direction == "linear"
 
     closed = (
-        round(1.0 - mean / benchmark_delta, 4)
-        if benchmark_direction == "linear" and benchmark_delta
+        _nullable_round(1.0 - mean / benchmark_delta, 4)
+        if benchmark_direction == "linear" and benchmark_delta and n >= 2
         else None
     )
 
@@ -656,12 +732,22 @@ def verdict(regimes: dict) -> dict:
     authored = regimes.get("authored")
     authored_block = None
     if authored is not None:
-        a = np.array([r["delta_linear_minus_tabpfn"] for r in authored["per_seed"]], dtype=float)
+        a = _regime_deltas(authored)
         a_mean, a_low, a_high = _mean_and_interval(a)
-        authored_closes = bool(a_low <= 0 <= a_high)
-        engineered_closes = bool(low <= 0 <= high)
-        if not engineered_closes:
+        a_n = int(a.size)
+        authored_closes = _closes_zero_interval(a_low, a_high, a_n)
+        engineered_closes = _closes_zero_interval(low, high, n)
+        if engineered_closes is None:
+            circularity = (
+                "not resolvable here: fewer than two engineered seeds, so no interval is established"
+            )
+        elif not engineered_closes:
             circularity = "the circular regime does not close it, so the question does not arise"
+        elif authored_closes is None:
+            circularity = (
+                "the circular regime closes it, but fewer than two authored seeds were run, so "
+                "the non-circular question is unresolved"
+            )
         elif authored_closes:
             circularity = (
                 "an authored additive summary closes it too: the deficit is the input, and it does "
@@ -673,23 +759,23 @@ def verdict(regimes: dict) -> dict:
                 "feature is the competitor's output and the finding stays circular"
             )
         authored_block = {
-            "authored_mean": round(a_mean, 6),
-            "authored_interval": [round(a_low, 6), round(a_high, 6)],
+            "authored_mean": _nullable_round(a_mean),
+            "authored_interval": _interval_bounds(a_low, a_high),
             "authored_closes_gap": authored_closes,
             "gap_closed_fraction": (
                 None
-                if benchmark_direction != "linear" or not benchmark_delta
-                else round(1.0 - a_mean / benchmark_delta, 4)
+                if benchmark_direction != "linear" or not benchmark_delta or a_n < 2
+                else _nullable_round(1.0 - a_mean / benchmark_delta, 4)
             ),
             "seeds_tabpfn_ahead": int((a < 0).sum()),
-            "n_seeds": int(a.size),
+            "n_seeds": a_n,
             "circularity": circularity,
         }
 
     reading = {
         "benchmark_delta": benchmark_delta,
-        "engineered_delta": round(mean, 6),
-        "engineered_interval": [round(low, 6), round(high, 6)],
+        "engineered_delta": _nullable_round(mean),
+        "engineered_interval": _interval_bounds(low, high),
         "gap_closed_fraction": closed,
         "benchmark_interval": benchmark_interval,
         "benchmark_gap_direction": benchmark_direction,
@@ -728,6 +814,16 @@ def verdict(regimes: dict) -> dict:
             "feature_coverage": "not testable here",
             "reason": reason,
         }
+    if n < 2:
+        return {
+            **reading,
+            "conclusion": "no verdict is established with fewer than two seeds",
+            "feature_coverage": "not testable here",
+            "reason": (
+                "the engineered regime has fewer than two seeds, so no interval is established; "
+                "one seed cannot establish whether the linear form closes the gap"
+            ),
+        }
     if high < 0:
         return {
             **reading,
@@ -753,17 +849,18 @@ def verdict(regimes: dict) -> dict:
         return {
             **reading,
             "conclusion": "the linear form closes most of the gap, and does not reverse it",
-            "feature_coverage": "partly supported",
+            "feature_coverage": "not evidence of feature coverage (engineered feature is circular)",
             "reason": (
                 f"the residual {mean:+.4f} still excludes zero, but it is a small fraction of the "
-                "benchmark gap and TabPFN does not overtake the linear method"
+                "benchmark gap and TabPFN does not overtake the linear method; the engineered "
+                "feature is the linear model's own output, so this is not evidence of coverage"
             ),
         }
     if mean < 0:
         return {
             **reading,
             "conclusion": "the engineered gap reverses, but not beyond noise",
-            "feature_coverage": "supported at this resolution",
+            "feature_coverage": "not evidence of feature coverage (engineered feature is circular)",
             "reason": (
                 f"with the linear form supplied, TabPFN is ahead by {mean:+.4f} on "
                 f"{int((deltas < 0).sum())} of {n} seeds; the interval covers zero, so this is "
@@ -892,15 +989,17 @@ def _regime_seeds(seed_range: str | None, explicit: str | None) -> tuple[int, ..
         except ValueError:
             raise SystemExit(f"--regime-seeds must be integers, got {explicit!r}") from None
     elif seed_range is not None:
-        try:
-            low, high = (int(part) for part in seed_range.split("-", 1))
-        except ValueError:
-            raise SystemExit(f"--seed-range must be A-B, got {seed_range!r}") from None
+        match = re.fullmatch(r"(-?\d+)-(-?\d+)", seed_range)
+        if match is None:
+            raise SystemExit(f"--seed-range must be A-B, got {seed_range!r}")
+        low, high = int(match.group(1)), int(match.group(2))
         if high < low:
             raise SystemExit(f"--seed-range is empty: {seed_range!r}")
         seeds = tuple(range(low, high + 1))
     else:
         return REGIME_SEEDS
+    if any(seed < 0 for seed in seeds):
+        raise SystemExit("--seed-range/--regime-seeds must not contain negative seeds")
     if len(set(seeds)) != len(seeds):
         raise SystemExit("--seed-range/--regime-seeds lists a seed twice")
     return seeds
@@ -1022,8 +1121,9 @@ def main(argv: list[str] | None = None) -> int:
     print("  ladder: " + "  ".join(f"k={k}:{v['mean_auc']:.4f}" for k, v in ladder.items()))
     if measurements["regimes"]:
         for name, block in measurements["regimes"].items():
+            se_delta = "n/a" if block["se_delta"] is None else f"{block['se_delta']:.4f}"
             print(f"  {name:11} linear={block['mean_linear_auc']:.4f} tabpfn={block['mean_tabpfn_auc']:.4f} "
-                  f"delta={block['mean_delta']:+.4f} ± {block['se_delta']:.4f} "
+                  f"delta={block['mean_delta']:+.4f} ± {se_delta} "
                   f"({block['seeds_linear_ahead']}/{block['n_seeds']} seeds)")
         print(f"  verdict: {measurements['verdict']['conclusion']}")
 
