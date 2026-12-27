@@ -218,8 +218,8 @@ stable and prior methods remain better.
   out-of-domain tables — which CreditICL measured as the *out-of-domain* leg. Its retention test is
   the closest thing to an OOD result: small changes.
 - **Calibration and OOD** are untested for adapted TFMs on insurance data; the governance note
-  records no published stability/acceptance study (`explainability-governance.md` §2.3, §5). That
-  is a gap, not a negative result.
+  records no published stability/acceptance study
+  (`explainability_governance_empirical_research.md` §2, §4.2). That is a gap, not a negative result.
 - **The p99 metric is itself under repair.** F37 (magnitude) and F38 (indicator alignment) both
   returned CIs containing zero under an exact reproduction of F31's protocol — the tail ratio's
   trustworthiness is *UNRESOLVED*, and the metric's world is "consistent with tracking marginal

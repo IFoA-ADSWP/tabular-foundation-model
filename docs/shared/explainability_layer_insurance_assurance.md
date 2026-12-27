@@ -2,12 +2,12 @@
 
 ### Sufficiency criteria, obligation → artefact → test map, toolkit report schema, and an acceptance protocol
 
-> **Status:** focused research note, 14 December 2026. Companion to
-> `09-explainability-governance-empirical-research.md` (the discovery note) and
-> `explainability-governance.md` (the methods/regulatory synthesis). This note reports **no new
-> measurement**. It converts the obligation map of 09 §4 into acceptance criteria, a report
-> schema and a validation protocol, and it tightens five readings against the primary text
-> fetched this pass.
+> **Status:** proposed — focused research note, 14 December 2026; reviewed and amended 2026-12-27 (#783).
+> Companion to `explainability_governance_empirical_research.md` (the discovery note) and
+> `explainability_layer_methods_and_evaluation.md` (methods and evaluation report). This note
+> reports **no new measurement**. It converts the obligation map of the discovery note (§4) into
+> acceptance criteria, a report schema and a validation protocol, and it tightens five readings
+> against the primary text fetched this pass.
 >
 > **Labels.** External: **verified (primary)** — the official page was fetched and the claim read
 > there this pass (or in the prior pass, marked); **verified (snippet)** — identifier resolved and
@@ -108,8 +108,8 @@ a metric with no version pin, a claim with no file.
 ### 1.4 What "sufficient" is not
 
 - **Not "the model is interpretable."** A TFM is not; the explanation is post-hoc, and the report
-  must say so. Architectural heads (GAMformer, KernelICL) are a different route with a different
-  evidence burden.
+  must say so. Architectural heads (GAMformer [R19], KernelICL [R20]) are a different route with a
+  different evidence burden.
 - **Not "the explanation exists."** Computable ≠ faithful ≠ stable ≠ replayable. Those are four
   tests.
 - **Not "regulatory compliant."** No regulator has accepted a TFM explanation; conformity is a
@@ -124,10 +124,12 @@ On the repository's assets today, the layer can be made **sufficient for a Tier 
 one portfolio: it can name the object, compute a global signed effect, and — once the report
 prototype is built — replay from a pinned context. It **cannot** be sufficient for a primary
 engine: G2 and G3 have no measured evidence on this asset base, G5 needs humans and partner data,
-and the licence is non-commercial (`paper/manuscript/4.3-discussion-practice.tex`: "The archive
-contains no explainability, fairness or regulatory assessment; those would be argument, not
-findings"). The fastest way to make the definition real is a small sequence: signed agreement
-first, then the report/replay harness, then the stability study (§5.4).
+and the licence is non-commercial (`tfm_benchmarking_finetuning`, `paper/manuscript/4.3-discussion-practice.tex`:
+"The weights measured here are non-commercial, and adapted or distilled derivatives remain
+non-commercial"). The same paper records that the archive contains no explainability, fairness or
+regulatory assessment; that gap is why the layer is a proposal, not a finding. The fastest way to
+make the definition real is a small sequence: signed agreement first, then the stability study
+(the paper), then the report/replay harness (§5.4).
 
 ---
 
@@ -433,11 +435,11 @@ is that a handful of draws inflates an effect roughly four-fold.
 | **T2 — fidelity** | Sum-to-delta residual; deletion/insertion | Residual < 1e-6 of score; deletion curve monotone | S1 |
 | **T3 — context stability** | Bootstrap context B = 50 at fixed size; one fixed query set and seed per index | Bootstrap interval of median Spearman excludes chance; top-k Jaccard ≥ 2× chance | S1 |
 | **T4 — replay** | Hash context, version, preprocessing, seed; recompute one fold | Bit-exact equality | S4 |
-| **T5 — version delta** | Paired per-fold v3 vs v3.5 on identical rows | Delta above pre-registered floor = model change requiring re-validation | S4 |
+| **T5 — version delta** | Replay the pinned explanation/context; paired version delta on any remaining unpaired cells (residual §16 regression/count tier, or explanation-layer checks on existing §17–§20/§24–§25 arrays) | Delta above pre-registered floor = model change requiring re-validation | S4 |
 | **T6 — coverage** | Nominal vs empirical coverage of quantiles; conformal wrapper | Empirical within 2 SE of nominal, or the failure is reported | S4 |
 | **T7 — OOD** | Share of query rows outside context range; score gap there | OOD share reported per feature; flagged rows excluded or escalated | S4 |
 | **T8 — subgroup** | Brier/ECE by sex; attribute-drop flip rate | Gap interval excludes zero at the 2% floor | S3 |
-| **T9 — toolkit validation** | Synthetic ground-truth recovery; replay/hash checks; red-team proxy test; reviewer study | Recovers known effects; replay repeats; reviewer reads the record correctly | §5.3 |
+| **T9 — toolkit validation** | Synthetic ground-truth recovery; replay/hash checks; red-team proxy test; reviewer study | Recovers known effects; replay repeats; reviewer reads the record correctly | §5.2, §4.3, §5.4 |
 
 ### 5.3 Stop conditions and no-go claims
 
@@ -445,7 +447,7 @@ A **stop** is a hard gate, not a finding. A report with any stop cannot be issue
 
 | Stop | Why it stops |
 |---|---|
-| **Licence does not permit commercial use** | Weights v2.5–v3.5 are non-commercial, derivatives inherit (`paper/manuscript/4.3-discussion-practice.tex`) — research evidence, not deployment |
+| **Licence does not permit commercial use** | Weights v2.5–v3.5 are non-commercial, derivatives inherit (`tfm_benchmarking_finetuning`, `paper/manuscript/4.3-discussion-practice.tex`) — research evidence, not deployment |
 | **Replay not bit-exact** | Score cannot be reproduced; independent validation impossible |
 | **Version not pinned** | The number is not an explanation of any deployed model |
 | **Sign disagreement on a top driver** | An attribution with the opposite sign to the GLM coefficient is an actuarially reportable event, not a footnote |
@@ -492,19 +494,26 @@ comparable without standardization.
 **S4 — Replay, version drift and OOD: the governance file as a tested artefact.**
 *Falsifiable question:* can a score be replayed exactly from a pinned context and version; does a
 version bump move scores beyond a floor; do the model's intervals cover? *Data:* `test_index.npy`
-mappings; the per-fold arrays behind the v3→v3.5 tables (paired test explicitly unrun —
-`docs/experiments/frontier-benchmark/tabpfn_vs_gbdt_baselines_finetuning.md` §16.6). *Metrics:*
-bit-equality, paired per-fold delta, OOD range share, coverage table. *Cost:* 2–3 days, $0.
-*Expected claim:* "a replay and drift harness turning four governance assertions into pass/fail
-evidence". *No-go:* arrays not byte-intact or the index join fails.
+mappings; the per-fold arrays behind the version tables. Paired version tests already exist for
+`eudirectlapse` (§17, extended §17.9), the three Tier 3 calibration datasets (§18–§20), the four
+frontier datasets (§24) and the four regression cells re-tested on v4 (§25); the residual unpaired
+cells are §16's regression/count tier outside `bemtl97_amount` seed 42, whose `v3_default` per-fold
+predictions are absent — `docs/experiments/frontier-benchmark/tabpfn_vs_gbdt_baselines_finetuning.md`
+(§16.6, §17–§20, §24–§25). *Metrics:* bit-equality, paired per-fold delta, OOD range share,
+coverage table. *Cost:* 2–3 days for replay/hash/OOD/coverage on existing arrays ($0); the residual
+§16 paired cells need their absent `v3_default` predictions generated, a paid API run (or local
+fit) not authorised here. *Expected claim:* "a replay and drift harness turning four governance
+assertions into pass/fail evidence, completing the residual paired cells rather than claiming the
+first version test". *No-go:* arrays not byte-intact or the index join fails.
 
-These are the same three the discovery note proposed, in the order it proposed: **S2 first
-(one day), S1 as the paper, S4 as the governance section**. What this note adds is the acceptance
-framing: S2 is the first row of the obligation map that can be closed with a measured test
-(Annex IV 2(g), "metrics … potentially discriminatory impacts" and the Art. 13 accuracy statement
-both need a comparison, not a claim), S4 is the only row that can produce a *replayable* artefact,
-and S1 is the only evidence that answers the Art. 14 question the AI Act actually asks — whether
-the interpretation tools let a person correctly interpret the output.
+These are the same three the discovery note proposed. Its headline table ranks S1 first, while its
+§5.1 execution sequence puts **S2 first (one day), S1 as the paper, S4 as the governance section**;
+this note follows that execution order. What this note adds is the acceptance framing: S2 is the
+first row of the obligation map that can be closed with a measured test (Annex IV 2(g), "metrics …
+potentially discriminatory impacts" and the Art. 13 accuracy statement both need a comparison, not a
+claim), S4 is the only row that can produce a *replayable* artefact, and S1 is the only evidence
+that answers the Art. 14 question the AI Act actually asks — whether the interpretation tools let a
+person correctly interpret the output.
 
 
 ---
@@ -548,7 +557,7 @@ that this test is visible on the page: every claim has a ledger row, and a ledge
 | "Compliant with the AI Act" | Conformity is a legal process; the Art. 14 human-use evidence cannot be produced locally | "Mapped to the obligations; five rows need human or partner evidence" |
 | "Fair on protected attributes" | One sex field; no postcode/name/language field exists | "A subgroup measurement on one field; a proxy study needs partner data" |
 | "Suitable as a primary engine" | G2, G3, G5 unmet; licence non-commercial | "Tier 1 challenger at most" |
-| "Version-stable" | Paired v3→v3.5 fold test unrun | "Version pinning is required; drift is unmeasured" |
+| "Version-stable" | Paired version tests exist for §17–§20/§24–§25, but explanation-layer replay/drift and the residual §16 cells are unpaired | "Version pinning is required; drift is measured only where a pair exists, and no explanation-layer drift evidence exists" |
 | "The 1–22% release move" | Repo prior, not a paired finding | Quote as a prior, not a result |
 | "A UK proxy-discrimination study" | No such field in any mounted dataset | Report as an access requirement |
 
@@ -601,6 +610,8 @@ and S4 supply a measured component.
 | R16 | Interpretable Machine Learning for TabPFN (Rundel et al.) | [arXiv:2403.10923](https://arxiv.org/abs/2403.10923) | **verified (abstract, this pass)** | In-context Shapley avoids approximate retraining; LOCO feasible; `tabpfn_iml` |
 | R17 | Stability Bands for Feature Attribution (Delbianco, 2026) | [arXiv:2611.25238](https://arxiv.org/abs/2611.25238) | **verified (abstract, this pass)** | Coalitional stability bands; a possible second metric for S1 |
 | R18 | Prior Labs interpretability documentation | [docs.priorlabs.ai](https://docs.priorlabs.ai/capabilities/interpretability) | **vendor** (prior pass) | shapiq / PDP / ICE tooling — first-party claim, not replicated |
+| R19 | GAMformer | [arXiv:2410.04560](https://arxiv.org/abs/2410.04560) | **verified (snippet)** (prior pass) | Architectural-head route named in §1.4 |
+| R20 | KernelICL | [arXiv:2602.02162](https://arxiv.org/abs/2602.02162) | **verified (snippet)** (prior pass) | Retrieval/context-row attribution route named in §1.4 |
 
 ### 7.2 Local sources (mounted repositories)
 
@@ -613,7 +624,7 @@ and S4 supply a measured component.
 | L5 | `paper/manuscript/4.3-discussion-practice.tex` (in the `tfm_benchmarking_finetuning` repository) | "The archive contains no explainability, fairness or regulatory assessment" |
 | L6 | `paper/manuscript/4.4-discussion-limitations.tex` (in the `tfm_benchmarking_finetuning` repository) | Fairness analysis on protected attributes named as future work |
 | L7 | `tabpfn-reserving` repository, readiness note | Coverage on 464 reserving triangles: Mack 74.6/79.3 vs model 78.0/84.7 at 90/95; a template, not a policy-level result |
-| L8 | `docs/experiments/frontier-benchmark/tabpfn_vs_gbdt_baselines_finetuning.md` §16.6 | Paired v3→v3.5 fold test unrun; per-fold arrays exist |
+| L8 | `docs/experiments/frontier-benchmark/tabpfn_vs_gbdt_baselines_finetuning.md` §16.6, §17–§20, §24–§25 | §16 regression/count paired test remains unpaired outside `bemtl97_amount` seed 42; paired v3→v3.5/v4 tests exist in §17–§20/§24–§25 |
 | L9 | `docs/shared/tfm_insurance_literature_frontier.md` §5 | "No published study measures explanation stability for a TFM on insurance data" |
 | L10 | `docs/experiments/tabarena/cpu_model_feasibility.md` | TabICL v2: 14.4 min for 32,643 rows from a 1,000-row context; ≥25k contexts SIGKILL on 8 GB |
 | L11 | `docs/analyses/data/README.md` | `model_resolved_version` column; why the resolved value matters |
@@ -636,8 +647,9 @@ name the file and the model era.
 - **Colorado's AI insurance regulation** — unverified, not used.
 - **TabPFN-4 and Kumo Tabular licence/hosting status** — from the prior landscape pass; re-check
   current terms before relying on them.
-- **The "1–22% release move"** — a repository prior, not a paired finding; the paired test is
-  unrun (§L8).
+- **The "1–22% release move"** — a repository prior, not a paired finding; the paired tests now
+  exist in the per-dataset sections named above, but the §16 cells outside `bemtl97_amount` seed 42
+  remain unpaired, so quote only the same-day pairs and not a release-move magnitude.
 
 ---
 
