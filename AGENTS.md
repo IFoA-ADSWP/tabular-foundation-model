@@ -64,9 +64,11 @@ need a re-fit: `--fairtest reemit --instance ID` reboots the kept box and its on
 sealed captures (`vastai execute` and SSH cannot do this).
 
 **Version pinning is load-bearing.** Legacy reports were produced against TabPFN v2 era;
-current verdicts are pinned to `v3_default` (tabpfn-client 0.3.3). `docs/MODEL_VERSIONS.md`
-records the timeline and what flipped. Never mix version eras in a claim — a number is only
-meaningful against the version it was measured with.
+current benchmark verdicts are pinned to `v3_default` (tabpfn-client 0.3.3). One claim, one
+era, stated: a claim may stand on another `tabpfn-client` era only when its document names the
+era it was measured with — the zero-inflation study records `tabpfn-client` 0.5.3.
+`docs/MODEL_VERSIONS.md` records the timeline and what flipped. Never mix version eras in a
+claim — a number is only meaningful against the version it was measured with.
 
 `requirements.lock` exists alongside `requirements.txt`; use the lock.
 
