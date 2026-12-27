@@ -7,14 +7,18 @@
 - `tabpfn_provenance` now uses the shared `model_version.explicit_model_path()` (env → repo
   `.env` → `TABPFN_ENV_FILE`) and asks `tabpfn.model_loading.resolve_model_version` /
   `resolve_model_path` for the label and the resolved checkpoint file, exactly as the package
-  does. It no longer parses a filename or infers `v2_5` from `tabpfn.__version__`; it also
-  records `resolution_reason` when the package helpers cannot resolve.
-- `_local_model_path` validates the value before the local constructor: a real `.ckpt` file or
-  `"auto"` is accepted; a hosted label such as `v3_default` or a missing path is refused with a
-  named `SystemExit` explaining the local package needs a file path. `main` reads its default
-  through `explicit_model_path()` instead of `os.environ`.
+  does. It no longer parses a filename itself or infers `v2_5` from `tabpfn.__version__`; it also
+  records `resolution_reason` when the package helpers cannot resolve. An explicit
+  `model_path="auto"` is preserved: it asks the package for its default and ignores the env path.
+- `_local_model_path` normalises the value before the local constructor and refuses only a
+  bare hosted-client label such as `v3_default` (a clear `SystemExit` naming the local package's
+  filename/path or `auto`); a bare cached `.ckpt` filename, a not-yet-downloaded path and
+  `"auto"` are accepted because the package resolves/downloads them. `main` reads its default
+  through `explicit_model_path()` instead of `os.environ`; `--skip-regimes` does not refuse a
+  hosted label since no model is constructed.
 - Tests cover the shared resolver + package-label seam, `auto` resolving through the package
-  default, hosted-label refusal, and `main` taking the path from the shared resolver.
+  default and ignoring env when explicit, hosted-label refusal, acceptance of bare filenames and
+  not-yet-downloaded paths, `--model-path` precedence, and `--skip-regimes` staying model-free.
 
 ## Why
 

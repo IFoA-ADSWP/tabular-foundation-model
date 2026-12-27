@@ -336,14 +336,39 @@ def test_provenance_auto_asks_the_package_for_its_default(d5, monkeypatch, tmp_p
     assert info["version_source"] == "auto"
 
 
+def test_explicit_auto_ignores_the_environment_for_provenance(d5, monkeypatch, tmp_path):
+    import model_version
+
+    calls = {}
+    env_checkpoint = tmp_path / "from-env.ckpt"
+    env_checkpoint.write_bytes(b"env")
+    resolved = tmp_path / "default.ckpt"
+    monkeypatch.setattr(model_version, "explicit_model_path", lambda: str(env_checkpoint))
+    _fake_tabpfn(monkeypatch, label="v3", resolved_path=resolved, calls=calls)
+
+    info = d5.tabpfn_provenance("auto")
+
+    assert calls["version_requested"] is None
+    assert info["requested"] == "auto"
+    assert info["version_source"] == "auto"
+    assert info["checkpoint"] != env_checkpoint.name
+
+
 def test_a_hosted_label_is_refused_before_the_local_constructor(d5, tmp_path):
-    with pytest.raises(SystemExit, match="hosted label"):
+    with pytest.raises(SystemExit, match="hosted-client label"):
         d5._local_model_path("v3_default")
+    with pytest.raises(SystemExit, match="hosted-client label"):
+        d5._local_model_path("v3.5_default")
 
     checkpoint = tmp_path / "v3.ckpt"
     checkpoint.write_bytes(b"x")
     assert d5._local_model_path(str(checkpoint)) == str(checkpoint)
-    assert d5._local_model_path("auto") is None
+    # A bare cached filename and a not-yet-downloaded path are valid local inputs.
+    assert d5._local_model_path("tabpfn-v3-classifier-v3_default.ckpt") == (
+        "tabpfn-v3-classifier-v3_default.ckpt"
+    )
+    assert d5._local_model_path("/cache/not-downloaded-yet.ckpt") == "/cache/not-downloaded-yet.ckpt"
+    assert d5._local_model_path("auto") == "auto"
     assert d5._local_model_path(None) is None
 
 
@@ -374,6 +399,62 @@ def test_main_reads_model_path_from_the_shared_resolver(d5, monkeypatch, tmp_pat
     d5.main(["--run-id", "t", "--skip-regimes"])
 
     assert captured["model_path"] == str(checkpoint)
+
+
+def test_explicit_model_path_beats_the_environment_and_auto_is_preserved(
+    d5, monkeypatch, tmp_path
+):
+    import model_version
+
+    env_checkpoint = tmp_path / "env.ckpt"
+    env_checkpoint.write_bytes(b"env")
+    explicit = tmp_path / "explicit.ckpt"
+    explicit.write_bytes(b"explicit")
+    monkeypatch.setattr(model_version, "explicit_model_path", lambda: str(env_checkpoint))
+    seen = []
+
+    def fake_measure(frame, *, skip_regimes=False, regimes=(), model_path=None, seeds=()):
+        seen.append(model_path)
+        return {
+            "reproduction": {"passed": True, "delta": {"Linear": 0.0}},
+            "premium_collinearity": {"max_abs_correlation": 0.99},
+            "ladder": {"auc_by_k": {"1": {"mean_auc": 0.5}}},
+            "seeds": [],
+            "regimes": None,
+            "tabpfn": {"resolved_version": "v3"},
+            "not_tested": {},
+        }
+
+    monkeypatch.setattr(d5, "measure", fake_measure)
+    monkeypatch.setattr(d5, "write_diagnostic_record", lambda record, root=None: tmp_path)
+
+    d5.main(["--run-id", "one", "--skip-regimes", "--model-path", str(explicit)])
+    d5.main(["--run-id", "two", "--skip-regimes", "--model-path", "auto"])
+    d5.main(["--run-id", "three", "--skip-regimes"])
+
+    assert seen == [str(explicit), "auto", str(env_checkpoint)]
+
+
+def test_skip_regimes_does_not_refuse_an_unusable_model_path(d5, monkeypatch, tmp_path):
+    import model_version
+
+    monkeypatch.setattr(model_version, "explicit_model_path", lambda: "v3_default")
+
+    def fake_measure(frame, *, skip_regimes=False, regimes=(), model_path=None, seeds=()):
+        return {
+            "reproduction": {"passed": True, "delta": {"Linear": 0.0}},
+            "premium_collinearity": {"max_abs_correlation": 0.99},
+            "ladder": {"auc_by_k": {"1": {"mean_auc": 0.5}}},
+            "seeds": [],
+            "regimes": None,
+            "tabpfn": {"resolved_version": None},
+            "not_tested": {},
+        }
+
+    monkeypatch.setattr(d5, "measure", fake_measure)
+    monkeypatch.setattr(d5, "write_diagnostic_record", lambda record, root=None: tmp_path)
+
+    d5.main(["--run-id", "skip", "--skip-regimes"])
 
 
 # ---------------------------------------------------------------------------

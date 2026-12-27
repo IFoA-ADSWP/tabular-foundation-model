@@ -44,6 +44,7 @@ correlation matrix, so the reader can discount that reading.
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 import warnings
 from pathlib import Path
@@ -779,25 +780,30 @@ def verdict(regimes: dict) -> dict:
     }
 
 
+_HOSTED_MODEL_LABEL = re.compile(r"^v\d+(?:\.\d+)?(?:_[A-Za-z0-9]+)?$")
+
+
 def _local_model_path(value: str | None) -> str | None:
-    """A local model path the package can actually load, or a clear refusal (#822).
+    """Normalize a local model path, refusing a hosted-client label (#822).
 
     `TABPFN_MODEL_PATH` can hold a hosted-client label (`v3_default`), but the local
-    `TabPFNClassifier` accepts only a checkpoint file or `"auto"`. Passing a label straight to
-    the constructor failed deep in the package; refuse it here with a message that names both.
+    `TabPFNClassifier` accepts only a checkpoint filename/path or `"auto"`. A bare checkpoint
+    filename and a not-yet-downloaded path are both valid (the package resolves/downloads them),
+    so only a bare label is refused here, before the constructor fails deep in the package.
     """
-    if value is None or not str(value).strip():
+    if value is None:
         return None
     text = str(value).strip()
+    if not text:
+        raise SystemExit("model_path must not be empty")
     if text == "auto":
-        return None
-    path = Path(text).expanduser()
-    if not path.is_file():
+        return "auto"
+    if "/" not in text and "\\" not in text and _HOSTED_MODEL_LABEL.match(text):
         raise SystemExit(
-            f"model_path {value!r} is not a local checkpoint file; the local tabpfn package "
-            "needs a .ckpt path or 'auto', not a hosted label such as 'v3_default'"
+            f"model_path {value!r} is a hosted-client label; the local tabpfn package needs a "
+            "checkpoint filename or path (e.g. tabpfn-v3-classifier-v3_default.ckpt) or 'auto'"
         )
-    return str(path)
+    return text
 
 
 def tabpfn_provenance(model_path: str | None = None) -> dict:
@@ -805,7 +811,8 @@ def tabpfn_provenance(model_path: str | None = None) -> dict:
 
     The shared resolver (`model_version.explicit_model_path`) supplies the request -- env, then
     .env, then TABPFN_ENV_FILE -- and `tabpfn.model_loading` resolves the checkpoint and its
-    version label exactly as the package will. The label is never parsed from a filename.
+    version label exactly as the package will. This function never guesses a label from a
+    filename or from the package version.
     """
     from model_version import explicit_model_path
 
@@ -846,11 +853,6 @@ def tabpfn_provenance(model_path: str | None = None) -> dict:
                 sha = sha256_file(checkpoint_path)
     except Exception as error:  # pragma: no cover - package helper drift
         resolution_reason = f"{type(error).__name__}: {error}"
-        if requested:
-            candidate = Path(requested).expanduser()
-            checkpoint = candidate.name if checkpoint is None else checkpoint
-            if candidate.is_file():
-                sha = sha256_file(candidate)
 
     return {
         "package_version": package_version,
@@ -862,7 +864,8 @@ def tabpfn_provenance(model_path: str | None = None) -> dict:
         "resolution_reason": resolution_reason,
         "note": (
             "version is the label the package resolves for the requested checkpoint (or its "
-            "default); checkpoint and sha256 are the resolved file, never a filename guess"
+            "default); checkpoint and sha256 are the package-resolved file, never a filename "
+            "guess made here"
         ),
     }
 
@@ -973,9 +976,13 @@ def main(argv: list[str] | None = None) -> int:
     frame = load_dataset()
     from model_version import explicit_model_path
 
-    model_path = _local_model_path(
-        args.model_path if args.model_path is not None else explicit_model_path()
-    )
+    requested_path = args.model_path if args.model_path is not None else explicit_model_path()
+    if args.skip_regimes:
+        # No model is constructed; a path that would be refused for a fit must not block the
+        # model-free baselines/ladder run.
+        model_path = requested_path
+    else:
+        model_path = _local_model_path(requested_path)
     measurements = measure(frame, skip_regimes=args.skip_regimes, regimes=regimes,
                            model_path=model_path, seeds=seeds)
 
