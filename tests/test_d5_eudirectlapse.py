@@ -124,6 +124,47 @@ def _toy_frame(n=300, seed=0):
     )
 
 
+def test_coded_test_uses_the_training_category_vocabulary(d5):
+    """A level absent from the test half must not shift its codes."""
+    train = pd.DataFrame(
+        {
+            d5.TARGET: [0, 1, 0],
+            "region": ["a", "b", "c"],
+            "amount": [1.0, 2.0, 3.0],
+        }
+    )
+    test = pd.DataFrame(
+        {
+            d5.TARGET: [1, 0],
+            "region": ["c", "a"],
+            "amount": [4.0, 5.0],
+        }
+    )
+    codebook = d5.fit_codes(train)
+    X_train, y_train, names = d5.coded(train, codebook)
+    X_test, y_test, _ = d5.coded(test, codebook)
+
+    region = names.index("region")
+    # Sorted vocabulary a=0, b=1, c=2; test "c" stays 2 even though "b" is absent from test.
+    assert X_train[:, region].tolist() == [0.0, 1.0, 2.0]
+    assert X_test[:, region].tolist() == [2.0, 0.0]
+    assert y_train.tolist() == [0, 1, 0]
+    assert y_test.tolist() == [1, 0]
+
+
+def test_coded_maps_test_only_and_missing_levels_to_zero(d5):
+    train = pd.DataFrame({d5.TARGET: [0, 1], "region": ["a", "b"]})
+    test = pd.DataFrame({d5.TARGET: [0, 1, 0], "region": ["a", "unseen", None]})
+    codebook = d5.fit_codes(train)
+
+    X_train, _, names = d5.coded(train, codebook)
+    X_test, _, _ = d5.coded(test, codebook)
+
+    region = names.index("region")
+    assert X_train[:, region].tolist() == [0.0, 1.0]
+    assert X_test[:, region].tolist() == [0.0, 0.0, 0.0]
+
+
 def test_benchmark_regime_is_the_identity(d5):
     frame = _toy_frame()
     train, test = frame.iloc[:200], frame.iloc[200:]
