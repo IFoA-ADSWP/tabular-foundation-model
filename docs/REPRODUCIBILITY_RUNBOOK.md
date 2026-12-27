@@ -616,6 +616,14 @@ Artifacts land in `outputs/gpu-pilot/`: `pilot_metrics.parquet`,
 returned through the container log, folded into 440-char `__ART__` lines because
 the log truncates any line at 500 characters (see C.3).
 
+**Summarise a run's log without reading it.** The container log is mostly base64 payload
+lines, so `tail`/`grep` over it burns context exactly when a box is billing. Use
+`python3 scripts/gpu_helpers/summarise_run.py outputs/gpu-pilot/logs/<run id>.log --last 15`
+(or pass a run id, a `run_<stamp>.json` record or a run directory; `--follow` redraws every
+`--interval` seconds). It prints phase, elapsed, chunks sealed against declared per payload,
+any stall/suspension warning, cost and outcome from the record, and the last N non-payload
+lines — never a base64 chunk line (#604).
+
 ### C.3 Hard constraints — each of these cost real time to find
 
 **Team context blocks SSH keys.** On a team account every account-level SSH key operation
