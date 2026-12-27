@@ -727,6 +727,8 @@ _LAUNCHER_OWNED = {
 _BOX_COMPUTED = {
     "WORKDIR", "REPO", "MISSING", "PREFLIGHT_RC", "WEIGHTS_CACHED", "WEIGHTS_JSON",
     "WEIGHTS_OUT", "WEIGHTS_RC", "ARMS_OK", "ARMS_FAILED", "_BOOTSTRAP_DONE", "TMPDIR",
+    # The terminal result reason the bootstrap reports at exit (#425).
+    "BOOTSTRAP_REASON",
     # The benchmark branch's own locals (#528): the record's directory, name, stamp and rc.
     "BENCH_OUT", "BENCH_RECORD", "BENCH_STAMP", "BENCH_RC",
     # The fair-test gate branch's locals (#555).

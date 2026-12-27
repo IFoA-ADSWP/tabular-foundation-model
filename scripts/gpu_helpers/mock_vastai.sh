@@ -262,6 +262,12 @@ JSON
           echo "__ARTIFACTS_BEGIN__"
           echo "__ARTIFACTS_END__"
       fi
+      # The terminal result marker the launcher parses (#425). Defaults to a clean run; a test
+      # overrides it to model a refused/failed bootstrap, or sets MOCK_NO_RESULT=1 to omit it
+      # and prove the launcher fails closed.
+      if [ "${MOCK_NO_RESULT:-0}" != "1" ]; then
+          echo "########## BOOTSTRAP RESULT outcome=${MOCK_BOOTSTRAP_OUTCOME:-ran} rc=${MOCK_BOOTSTRAP_RC:-0} reason=${MOCK_BOOTSTRAP_REASON:-completed} ##########"
+      fi
       echo "BOOTSTRAP FINISHED"
       ;;
   "execute "*)

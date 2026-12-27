@@ -202,6 +202,9 @@ printf '%s\\n' "$*" >> "$TFM_TEST_ARGV"
 if [ -n "${TFM_TEST_FAIL_MEASURE:-}" ]; then
   case "$*" in *benchmark_regressor_fit.py*) exit 1 ;; esac
 fi
+if [ "${TFM_TEST_FAIL_PREFLIGHT:-0}" = "1" ]; then
+  case "$*" in *TABPFN_AUTH_OK*) exit 1 ;; esac
+fi
 case "$*" in
   *run_fair_test.py*--gate*)
     mkdir -p results
