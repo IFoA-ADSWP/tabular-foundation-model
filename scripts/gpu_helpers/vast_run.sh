@@ -975,9 +975,10 @@ BOOTSTRAP_B64="$(gzip -9c "$REPO_DIR/scripts/gpu_helpers/bootstrap_pilot.sh" | b
     # Only names the box actually honours: `TFM_REQUIRE_CLEAN_TREE` is hard-exported to 1 by the
     # bootstrap, so forwarding it would be a control that cannot move. A dead entry is worse than
     # no entry, because it reads like one.
-    for _passthrough in TFM_EXPECT_CHECKPOINT TFM_DATA_REF TFM_DATA_REPO TFM_WEIGHTS_MANIFEST \
+    for _passthrough in TFM_EXPECT_CHECKPOINT TFM_DATA_REF TFM_DATA_REPO \
                        TFM_CHUNK_LINES TFM_CHUNK_PAUSE TFM_CHUNK_REPEAT TFM_CHUNK_PASSES TFM_TRAIN_ROWS \
                        TFM_FAIRTEST_TARGETS TFM_FAIRTEST_ARMS TFM_FAIRTEST_SEEDS \
+                       TABPFN_MODEL_PATH TABPFN_ENV_FILE HF_TOKEN HUGGINGFACE_HUB_TOKEN \
                        TABPFN_PIN SKLEARN_PIN PANDAS_PIN PYARROW_PIN CATBOOST_PIN; do
         if [ -n "${!_passthrough:-}" ]; then
             printf 'export %s=%q\n' "$_passthrough" "${!_passthrough}"
