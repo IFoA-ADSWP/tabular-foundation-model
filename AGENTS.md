@@ -106,8 +106,8 @@ eight CI checks and an up-to-date branch, but `required_approving_review_count` 
 `MERGEABLE/CLEAN` pull request has passed CI, not review. What replaces the gate is a
 **recorded** review: before merge, the pull request carries (as a PR comment or in its body) a
 fresh-context review of the diff against the plan and `CODING_STANDARDS.md`, stating either
-"reviewed, no findings" or each finding and whether it is fixed in the PR or filed as an issue.
-Findings are filed as issues, never fixed silently on `main`. A review pass over a merged change
+"reviewed, no findings" or each finding and whether it is fixed in the PR before merge or filed
+as an issue; findings are never fixed silently on `main`. A review pass over a merged change
 records its outcome on the tracking issue (#463 records the five-PR retroactive pass). This keeps
 the convention checkable in the pull-request history without requiring a second collaborator's
 approval.

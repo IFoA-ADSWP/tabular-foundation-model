@@ -4,6 +4,8 @@
 
 ## What
 
+- `.github/PULL_REQUEST_TEMPLATE.md`: align the review checklist line with the convention (review
+  outcome recorded in a PR comment or the body; drop "or the review is the PR itself").
 - `AGENTS.md` "Review": state plainly that review is a convention rather than a GitHub gate
   (`main` branch protection requires the eight CI checks and an up-to-date branch, but
   `required_approving_review_count` is 0), and define what makes it checkable: before merge the
@@ -18,8 +20,7 @@
 
 #463 names a standing instruction everyone including the agent bypassed, and an unenforced rule
 that reads like a control. The maintainer chose (2026-12-27) the convention route over requiring
-an approving review, because the agent/human flow does not have a second collaborator's approval
-available and a gate that blocks every PR is not the control the repo needs.
+an approving review.
 
 ## Verification
 
