@@ -1,16 +1,15 @@
 # Explainability layer for insurance tabular foundation models — methods, evaluation, reference design
 
-> **Status:** methods and evaluation half of the explainability-layer research track, 14 December 2026.
-> Builds directly on `09-explainability-governance-empirical-research.md` (candidate studies S1–S4) and
-> `explainability-governance.md` (methods, regulation, insurance implications); it does not redo the
-> literature survey. **No new measurement is reported.** Every local number names its evidence file and
-> model era. Every external claim carries an identifier and one label: **verified (abstract)** — the
-> abstract page was fetched this session and the claim read there; **vendor** — first-party claim, not
-> independently replicated; **repo** — a file in a mounted repository; **unverified** — lead only, no
-> identifier resolved.
+> **Status:** proposed — methods and evaluation research report, 14 December 2026; reviewed and amended 2026-12-27 (#783).
+> Builds directly on `explainability_governance_empirical_research.md` (candidate studies S1–S4; PR #782)
+> and its prior-synthesis source list; it does not redo the literature survey. **No new measurement is
+> reported.** Every local number names its evidence file and model era. Every external claim carries an
+> identifier and one label: **verified (abstract)** — the abstract page was fetched this session and the
+> claim read there; **vendor** — first-party claim, not independently replicated; **repo** — a file in a
+> mounted repository; **unverified** — lead only, no identifier resolved.
 >
 > **Scope of the web pass this session:** 11 primary papers/abstracts and one vendor documentation page.
-> No regulatory source was re-fetched; the regulatory map in the prior note stands unchanged.
+> No regulatory source was re-fetched; the regulatory map in the discovery note stands unchanged.
 
 ---
 
@@ -88,7 +87,7 @@ consequences drive every row of the table below:
 | 3 | **Query permutation importance** (the D2 object) | Shuffle an input column and re-score | **Valid but a different object.** Edits the *query*, not the context. Measures prediction sensitivity of a fitted snapshot [L2] | Cheap: `features × repeats` predictions against one fit; batching 27.7 s → 84.6 s for ten copies [L2] | Collinearity (0.991 block) makes the ranking a credit-splitting artefact [L1]; not the deployed mechanism |
 | 4 | **Attention-weight saliency** | Read attention over tokens | **Not valid as explanation without a test.** Whether attention *is* an explanation is contested in the LLM literature, and the defences require specialised diagnostics [R4]; in a tabular TFM the attention is over rows and features, not tokens, so a readout explains the mechanism, not the decision | Open weights only; hosted API exposes none | Misattributes; the same attention pattern can serve different computations |
 | 5 | **Gradient saliency / integrated gradients** | Gradient of output w.r.t. input embeddings | **Not valid as explanation of the deployed mechanism.** Gradients w.r.t. a one-hot query column describe the forward pass, not the context dependence [R7] | Open weights only; embedded input layer is not the tabular feature space | Gradient-based attribution ignores the in-context mechanism entirely |
-| 6 | **Retrieval / prototype attribution** (KernelICL; nearest context rows) | Cite the retrieved spans; sample weights | **Valid as data attribution.** A TFM's "retrieval" is its context; leave-one-row-out or kernel weights give sample-level evidence | Hosted: leave-one-row-out is `N` calls — expensive; kernel weights need a kernel head (KernelICL) | Sample attribution is not a rationale; near-duplicate rows dominate |
+| 6 | **Retrieval / prototype attribution** (KernelICL; nearest context rows) | Cite the retrieved spans; sample weights | **Valid as data attribution.** A TFM's "retrieval" is its context; leave-one-row-out or kernel weights give sample-level evidence | Hosted: leave-one-row-out is `N` calls — expensive; kernel weights need a kernel head (KernelICL [R13]) | Sample attribution is not a rationale; near-duplicate rows dominate |
 | 7 | **Counterfactual / contrastive explanation** | Minimal edit to the prompt that flips the output [R5] | **Valid with constraints.** Must be restricted to feasible, admissible edits and to feature blocks | Hosted: search over edits, many calls. Local: same | Ill-posed on mixed types and blocks; the "smallest change" is arbitrary; recourse must be actionable, not merely proximal |
 | 8 | **Mechanistic probes / sparse autoencoders** | Decompose activations into features | **Not transferable now.** Tabular feature space is not a token vocabulary; probes require architecture work | Open weights + GPU. The 8 GB M1 cannot host the analysis | Cost far exceeds value; no insurance-relevant finding |
 | 9 | **Comprehensiveness / sufficiency** (ERASER) | Does removing the rationale drop the prediction; does keeping it suffice [R2] | **Valid as an evaluation metric**, with a tabular deletion convention | Computable from any model that accepts edits | Wins over random are weak; saturation; correlated features make removal ambiguous |
@@ -137,7 +136,7 @@ committee or an actuary actually asks:
 |---|---|---|---|---|---|
 | **Global signed effect** | "What does the model think this variable does, on this book?" | Feature or block, with sign | Model-level (aggregated over a deployment context distribution) | Block-level context-Shapley averaged over query rows, or a GAM-head shape function | None; D2 is a ranking, not a signed effect [L2] |
 | **Local attribution** | "Why this score for this policy?" | Feature or block for one query | Local-to-query, conditioned on one context | Context-LOCO, in-context Shapley | None |
-| **Context-row attribution** | "Which training rows make this score?" | Context row | Snapshot-level | Leave-one-row-out, kernel weights, subset ablation | None; nearest is KernelICL sample weights (prior pass) |
+| **Context-row attribution** | "Which training rows make this score?" | Context row | Snapshot-level | Leave-one-row-out, kernel weights, subset ablation | None; nearest is KernelICL sample weights [R13] (prior pass) |
 | **Counterfactual / prototype** | "What would change this decision, and what does it resemble?" | Feasible edit or neighbour | Local, with admissibility constraints | Constrained search; nearest context rows | None |
 | **Stability / evidence bundle** | "How much should I trust any of the above?" | Interval, rank-vs-chance, OOD flag | Tied to the object | Bootstrap over context, query, seed; range check | None |
 
@@ -169,8 +168,9 @@ Two distinctions are load-bearing and are the ones the prior synthesis blurred:
 - **Correlated proxies.** A proxy (region, vehicle age, premium band) carries information about a
   protected attribute. The layer must report proxy-block attribution and a **drop-one-block
   contrast** for a designated sensitive-adjacent block, explicitly labelled as a *reliance measure*,
-  never as a discrimination finding. The archive's only protected field is `polholder_gender` [L9];
-  the prior note's no-go list for UK postcode/name studies stands.
+  never as a discrimination finding. The archive's protected attribute is sex, recorded as
+  `polholder_gender` in `eudirectlapse` and `gender` in `uslapseagent` [L9]; the prior note's no-go
+  list for UK postcode/name studies stands.
 - **Blocks are pre-registered, not post-hoc.** A block is defined from the correlation matrix and
   the data dictionary *before* the attribution is seen, and the block definition is hashed with the
   record. Otherwise the analyst can choose blocks to make a result.
@@ -281,7 +281,7 @@ extends it to the ground-truth tier.
 - **Local attribution for a query row** — vector over blocks (or features), plus an interval and
   the `context_hash` it is conditioned on.
 - **Context-row attribution** — top-k context rows and their leave-one-out weight, where computed
-  (KernelICL or subset ablation), labelled as *data attribution*, never as a feature effect.
+  (KernelICL [R13] or subset ablation), labelled as *data attribution*, never as a feature effect.
 - **Counterfactual / prototype evidence** — a feasible edit that flips the decision, with a
   feasibility flag and a proximity measure; nearest context rows if a prototype is requested.
 - **Stability intervals** — between-bootstrap Spearman, top-ten Jaccard vs chance, seed variance
@@ -323,7 +323,7 @@ explanation record sits beside the benchmark records rather than in a new store.
 
 ### 5.4 Where each method can run
 
-| Method | Hosted `tabpfn-client` | Local TabPFN-3.5 (non-commercial) | TabICL v2 (MIT; CPU slow) | Cost note |
+| Method | Hosted `tabpfn-client` | Local TabPFN v3 (`v3_default`; non-commercial) | TabICL v2 (MIT; CPU slow) | Cost note |
 |---|---|---|---|---|
 | Context-LOCO / context-Shapley | ✅ (per-call; budget by `F × B`) | ✅ | ✅ | hosted: one call per context edit; local: one fit per edit |
 | Query permutation importance | ✅ (batched) | ✅ | ✅ | cheap: `features × repeats` predictions against one fit |
@@ -334,11 +334,12 @@ explanation record sits beside the benchmark records rather than in a new store.
 | Mechanistic probes / SAE | ❌ | ❌ on 8 GB M1 | ⚠️ | 8 GB M1 cannot host the analysis; needs a rented GPU |
 
 **Feasibility numbers from the local record.** A 1,500-row fit is 46 s on MPS at v3, 21 s at v2.5
-[L1, §1]; one 500-row prediction call at a 1,500-row context is 27.7 s, and ten stacked permuted
-copies 84.6 s [L2, measurement A]. TabICL v2 on CPU: one fold of 163,212 rows with a 1,000-row
-context took 862 s to predict (26 ms/query row), and contexts ≥ 25,000 rows were SIGKILLed on the
-8 GB box [L13]. That last number is why a multi-model explanation benchmark is not in scope: the
-second family cannot run at a realistic context size on the available hardware.
+[L1, §1]; on `coil2000` (85 features, 1,500-row context, `n_estimators=1`) one 500-row prediction
+call is 27.7 s, and ten stacked permuted copies 84.6 s [L2, measurement A]. TabICL v2 on CPU: one
+fold of 163,212 rows with a 1,000-row context took 862 s to predict (26 ms/query row), and contexts
+≥ 25,000 rows were SIGKILLed on the 8 GB box [L13]. That last number is why a multi-model
+explanation benchmark is not in scope: the second family cannot run at a realistic context size on
+the available hardware.
 
 ### 5.5 Validation-first build order
 
@@ -357,8 +358,8 @@ second family cannot run at a realistic context size on the available hardware.
    recovered and Study B shows block-level agreement with the GLM is interpretable.
 6. Counterfactual / prototype module — only if E12 (feasibility and flip rate) shows it can produce
    feasible edits on mixed-type, block-structured data.
-7. Context-row attribution — only if KernelICL-style weights or subset ablation give a stable top-k
-   on the local portfolio.
+7. Context-row attribution — only if KernelICL-style weights [R13] or subset ablation give a stable
+   top-k on the local portfolio.
 8. OOD flag — cheap and independent; can ship with MVP (it is a range check, not an explanation).
 
 **Do not build (MVP or after):**
@@ -368,7 +369,7 @@ second family cannot run at a realistic context size on the available hardware.
 - Human-utility / readability study — needs a handler or customer; not a local measurement (the
   governance map already marks Art. 14 oversight as "No — needs a human/partner setting").
 - Multi-model explainability benchmark — only one family is CPU-viable at a usable context size
-  [L13].
+  [L13]. (GAMformer [R12] is a different architectural route, not a post-hoc bridge.)
 - Fairness layer — one protected field on two portfolios; the no-go list stands.
 - An "assurance framework" headline — a framework with no measured component is a literature review
   (the prior note's own conclusion).
@@ -378,7 +379,10 @@ second family cannot run at a realistic context size on the available hardware.
 ## 6. Concrete studies
 
 All three build on S1/S2/S4 and are scoped so that they can run on the local box with committed data
-and, for the SCM, a synthetic generator that is a few hundred lines of code.
+and, for the SCM, a synthetic generator that is a few hundred lines of code. Study A is the transfer
+study; Study B extends S2 and Study C extends S4. The S1 context-stability protocol remains the
+paper study in the discovery note and the assurance companion, and runs after Study A decides which
+evaluation metrics the layer keeps.
 
 ### Study A — Does an LLM-derived evaluation protocol recover known effects, and does it agree with the tabular-specific baseline? (the transfer study)
 
@@ -393,7 +397,7 @@ weak effect, one null feature, one collinear pair forming a "premium" block (`r`
 one proxy correlated with the risk score but with zero direct effect, one interaction; binary
 outcome with ~10% prevalence. Two seeds: one to fix the design, one held out for the test.
 
-**Models.** Local TabPFN-3.5 (`v3_default`, tabpfn 8.5.0, sha256 recorded) and a logistic GLM on
+**Models.** Local TabPFN v3 (`v3_default`, tabpfn 8.5.0, sha256 recorded) and a logistic GLM on
 the same folds; TabICL v2 as a second family only if it fits the context size, otherwise the study
 is one-family and says so.
 
@@ -472,14 +476,18 @@ does a version bump move scores beyond a pre-registered floor, and do the model'
 coverage they claim?
 
 **Units / data.** The `test_index.npy` mappings in the v3/v4 captures and the per-fold arrays behind
-the v3→v3.5 tables; the paired test is explicitly unrun [L8, §16.6]. Reserving coverage evidence
-(Mack 74.6%/79.3% vs model 78.0%/84.7% at 90/95 on 464 triangles) is a *template*, not a
-policy-level result [L6].
+the version tables. Paired version tests already exist for `eudirectlapse` (§17, extended in §17.9),
+the three Tier 3 calibration datasets (§18–§20), the four frontier datasets (§24) and the four
+regression cells re-tested on v4 (§25) [L8]. The residual unpaired cells are the §16 regression/count
+tier outside `bemtl97_amount` seed 42, whose `v3_default` per-fold predictions are absent [L8, §16.6].
+Reserving coverage evidence (Mack 74.6%/79.3% vs model 78.0%/84.7% at 90/95 on 464 triangles) is a
+*template*, not a policy-level result [L6].
 
-**Methods compared.** (a) Replay hash equality; (b) paired v3.5-vs-v3 per-fold delta; (c) OOD range
-flag (share of query rows outside the context range and the score gap there); (d) nominal-vs-empirical
-quantile coverage, conformal wrapper where exchangeability is assumed (conformal coverage, prior
-pass of `09-explainability-governance-empirical-research.md`).
+**Methods compared.** (a) Replay hash equality; (b) paired version delta on the residual §16 cells,
+using the existing §17–§20/§24–§25 pairs as controls; (c) OOD range flag (share of query rows
+outside the context range and the score gap there); (d) nominal-vs-empirical quantile coverage,
+conformal wrapper where exchangeability is assumed (conformal coverage, prior pass of
+`explainability_governance_empirical_research.md`).
 
 **Primary metric / decision rule.** Replay is binary (holds or not). A version delta above the floor
 is a model change requiring re-validation, not a patch. Coverage below nominal by more than 2 SE is
@@ -491,8 +499,8 @@ coverage table.
 **Licence.** Committed data and weights; research only.
 
 **Expected claim.** "A replay and drift harness that turns version pinning, context reproducibility,
-OOD flagging and coverage into pass/fail evidence on a real TFM, with the first paired v3-vs-v3.5
-fold test."
+OOD flagging and coverage into pass/fail evidence on a real TFM, completing the residual paired
+version cells rather than claiming the first version test (already §17–§20, §24–§25)."
 
 **No-go.** If the per-fold arrays are not byte-intact or the `test_index` join fails, replay cannot
 be proven and the section reduces to a checklist; if only aggregate deltas survive, the paired test
@@ -504,9 +512,9 @@ is impossible and must not be claimed.
 ## 7. Source list
 
 External sources cited above. All abstract pages were fetched this session; **verified (abstract)**
-means the claim was read on the arXiv abstract page, not the full body. `[L#]` refer to repository
-files named in the prior note `09-explainability-governance-empirical-research.md` and are **repo**,
-not external verification.
+means the claim was read on the arXiv abstract page, not the full body. Local `[L#]` labels are **repo**,
+not external verification, and are scoped to this report's table below; the companion assurance note
+defines its own local labels.
 
 | # | Source | Identifier / URL | Label |
 |---|---|---|---|
@@ -521,7 +529,23 @@ not external verification.
 | R9 | Prior Labs, *Interpretability* documentation | [docs.priorlabs.ai](https://docs.priorlabs.ai/capabilities/interpretability) | vendor |
 | R10 | *The Disagreement Problem in Explainable Machine Learning: A Practitioner's Perspective* | [arXiv:2202.01602](https://arxiv.org/abs/2202.01602) | verified (abstract) |
 | R11 | Hooker et al., *A Benchmark for Interpretability Methods in Deep Neural Networks* | [arXiv:1806.10758](https://arxiv.org/abs/1806.10758) | verified (abstract) |
+| R12 | GAMformer | [arXiv:2410.04560](https://arxiv.org/abs/2410.04560) | verified (snippet) (prior pass) |
+| R13 | KernelICL | [arXiv:2602.02162](https://arxiv.org/abs/2602.02162) | verified (snippet) (prior pass) |
 
 Also fetched but not relied on in the text: Lundberg & Lee, *A Unified Approach to Interpreting
 Model Predictions* (SHAP), [arXiv:1705.07874](https://arxiv.org/abs/1705.07874) — verified
 (abstract); no claim in this report rests on it.
+
+### 7.2 Local sources (repo; labels scoped to this report)
+
+| # | File | Cited for |
+|---|---|---|
+| L1 | `docs/experiments/diagnostics/d5_eudirectlapse_explanation.md` | 0.54 Jaccard context; r = 0.991; VIF 92.8; v2.5/v3 timings; seed-count lesson |
+| L2 | `docs/plans/d2-feature-importance.md` | D2 permutation design; 2,000-row cap; `coil2000` 27.7 s / 84.6 s measurement A |
+| L3 | `docs/analyses/data/d2_importance.csv` | D2 405 rows at `model_resolved_version: v2.5` |
+| L4 | `data/README.md` | `eudirectlapse` 23,060 rows, 18 features, 12.8% lapse; licences |
+| L6 | `tabpfn-reserving` readiness note (sibling repository) | reserving coverage 464 triangles, Mack vs model at 90/95 |
+| L8 | `docs/experiments/frontier-benchmark/tabpfn_vs_gbdt_baselines_finetuning.md` | §16.6 residual unpaired cells; §17–§20, §24–§25 paired version tests |
+| L9 | `data/raw/eudirectlapse.csv`, `data/raw/uslapseagent.csv` | `polholder_gender` and `gender` protected attribute |
+| L10 | `docs/plans/651-diagnostics-chance.md` | Jaccard must be read against a chance-overlap baseline |
+| L13 | `docs/experiments/tabarena/cpu_model_feasibility.md` | TabICL v2 CPU timing and ≥25k-context SIGKILL on 8 GB |

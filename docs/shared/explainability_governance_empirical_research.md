@@ -1,9 +1,9 @@
 # Empirical explainability and governance for TFMs in insurance — candidate studies
 
-> **Status:** discovery note, 14 December 2026. Builds past `explainability-governance.md` (prior
-> synthesis) with a bounded web pass and a targeted re-read of the local evidence. No new
-> measurement is reported: every number below is either a local result with its file named, or an
-> external claim with a label.
+> **Status:** proposed — discovery note, 14 December 2026; reviewed and amended 2026-12-27 (#783).
+> Builds past the prior governance synthesis with a bounded web pass and a targeted re-read of the
+> local evidence. No new measurement is reported: every number below is either a local result with
+> its file named, or an external claim with a label.
 >
 > **Labels.** External: **verified (primary/full text)** — source page fetched and the claim read
 > there; **verified (abstract/snippet)** — identifier resolved and claim read in returned abstract
@@ -96,8 +96,9 @@ repository, and none was found in the literature pass:
    one portfolio; the frontier note names this silence [L7, §5].
 4. **Context reproducibility** — whether a score can be replayed from a context snapshot and a
    pinned version; no measurement exists.
-5. **Version-bound behaviour** — a *paired* v3→v3.5 fold test is explicitly unrun ("the per-fold
-   arrays exist; the paired test is not done") [L8, §16.6].
+5. **Version-bound behaviour** — paired version tests exist for the datasets in §17–§20/§24–§25,
+   while the §16 regression/count cells outside `bemtl97_amount` seed 42 remain unpaired
+   (`v3_default` per-fold predictions absent) [L8, §16.6, §17–§20, §24–§25].
 6. **OOD flagging and conditional coverage** for TFM intervals on insurance data; the one coverage
    measurement is in reserving, on triangles not policies [L6].
 7. **Subgroup calibration and proxy reliance** — no protected-attribute analysis exists in the
@@ -266,18 +267,21 @@ licence of the Spanish portfolio (unverified) blocks publishing its subgroup cel
 own intervals/quantiles have the coverage they claim?
 
 **Units, data, models.** The `test_index.npy` mappings in the v3/v4 captures [L12] and the per-fold
-arrays behind the v3→v3.5 tables [L8]. The paired v3/v3.5 fold test is explicitly unrun [L8, §16.6]:
-this is a mechanical exercise, not a new experiment. Coverage evidence from the reserving repository
-measures **interval coverage of reserving triangles** — Mack, ODP bootstrap and the model all
-under-cover, with Mack the worst at 90/95 (74.6% / 79.3% vs the model's 78.0% / 84.7%) [L6] — and is
-**not** a policy-level conformal result; it is the template, not the finding.
+arrays behind the version tables [L8]. Paired version tests already exist for `eudirectlapse`
+(§17, extended §17.9), the Tier 3 calibration datasets (§18–§20), the four frontier datasets (§24)
+and the four regression cells re-tested on v4 (§25); the residual unpaired cells are §16's
+regression/count tier outside `bemtl97_amount` seed 42 [L8, §16.6]. Coverage evidence from the
+reserving repository measures **interval coverage of reserving triangles** — Mack, ODP bootstrap
+and the model all under-cover, with Mack the worst at 90/95 (74.6% / 79.3% vs the model's 78.0% /
+84.7%) [L6] — and is **not** a policy-level conformal result; it is the template, not the finding.
 
 **Method.** (a) Replay: hash the context, the version, the preprocessing and the seed; recompute a
-fold and require bit-equality with the committed array. (b) Paired version test: per-fold deltas of
-v3.5 vs v3 on the same rows with the paired test the archive says is unrun [L8, §16.6]. (c) OOD flag:
-for each feature, the share of query rows outside the context range, and the score gap for those
-rows. (d) Coverage: nominal vs empirical coverage of the model's quantiles, and conformal prediction
-as a wrapper where exchangeability is assumed [R17].
+fold and require bit-equality with the committed array. (b) Version delta: paired per-fold delta on
+the residual §16 cells, using the existing §17–§20/§24–§25 pairs as controls and checking the
+explanation-layer replay/context drift those tables do not cover [L8]. (c) OOD flag: for each
+feature, the share of query rows outside the context range, and the score gap for those rows.
+(d) Coverage: nominal vs empirical coverage of the model's quantiles, and conformal prediction as a
+wrapper where exchangeability is assumed [R17].
 
 **Decision rule.** Replay either holds or it does not — a binary. A version delta above the floor is
 a **model change requiring re-validation**, not a patch (the archive's 1–22% release-move statement
@@ -289,12 +293,12 @@ a coverage table.
 
 **Strongest realistic claim.** "A replay and drift harness that turns four governance assertions —
 version pinning, context reproducibility, OOD flagging, coverage — into pass/fail evidence on a real
-TFM, with the first paired v3-vs-v3.5 fold test." Note: this is an *empirical study of governance
-properties*, not an assurance framework.
+TFM, completing the residual paired cells and the explanation-layer replay checks." Note: this is an
+*empirical study of governance properties*, not an assurance framework.
 
 **No-go.** If the per-fold arrays are not byte-intact or the `test_index` join fails, replay cannot be
-proven and the section reduces to a checklist. If only the v3.5 aggregate deltas survive, the paired
-test is impossible and should not be claimed.
+proven and the section reduces to a checklist. If only the aggregate deltas survive, the residual
+paired cells remain unpaired and must not be claimed as tested.
 
 ---
 
@@ -330,8 +334,10 @@ the final text for the specific use before quoting it as applying to a private i
 - **Version pinning and reproducibility.** Stated as principle; no replay test exists. The archive
   *does* have the raw material (test indices, checkpoint hashes, seeds) — so this is the one claim
   that moves from assertion to evidence cheaply, in S4.
-- **"A release moves behaviour 1–22%"** — a repo statement used as a prior; the **paired** v3→v3.5
-  fold test is explicitly unrun [L8, §16.6]. Quote it as a prior, not a finding, until S4 runs.
+- **"A release moves behaviour 1–22%"** — a repo statement used as a prior; paired version tests now
+  exist for §17–§20/§24–§25, but §25.4 shows the v3.5 alias moved on three of four datasets between
+  September and December 2026 and the §16 cells outside `bemtl97_amount` seed 42 remain unpaired
+  [L8]. Quote only same-day pairs, not a release-move magnitude.
 - **OOD flagging.** No measurement of what share of query rows sit outside the context range, nor
   what the model does there. S4 computes it from rows already on disk.
 - **Uncertainty intervals as a governance control.** The only coverage evidence is on **reserving
@@ -361,8 +367,9 @@ framework, or a benchmark of explanation/governance properties. On this asset ba
 - **Not credible now:** an **assurance framework** with no measured component — that is a literature
   review wearing a framework's clothes. It becomes credible only *after* S1/S4 give it measured
   components.
-- **Credible as a companion:** a **benchmark of governance properties** across versions (S4's paired
-  test plus replay) — but it needs at least two versions and byte-intact arrays; check that first.
+- **Credible as a companion:** a **benchmark of governance properties** across versions (S4's
+  explanation-layer replay plus residual paired cells) — existing runs already cover the paired
+  cells in §17–§20/§24–§25; the remaining work is the replay/explanation check and the §16 residual.
 
 ---
 
@@ -378,9 +385,10 @@ framework, or a benchmark of explanation/governance properties. On this asset ba
    query-permutation vs in-context Shapley, on two portfolios, one pinned version, B = 50, with a
    pre-registered chance baseline and the D5 power rule. This is the ownable contribution: no
    published insurance study measures it [L7, §5].
-3. **S4 as the governance section.** Replay hash check, the paired v3→v3.5 fold test, OOD range flag
-   and an interval-coverage table. It turns version pinning, context reproducibility and OOD
-   flagging into pass/fail evidence — the artefacts the governance map in §4 needs.
+3. **S4 as the governance section.** Replay hash check, the residual paired version cells and
+   explanation-layer replay, OOD range flag and an interval-coverage table. It turns version
+   pinning, context reproducibility and OOD flagging into pass/fail evidence — the artefacts the
+   governance map in §4 needs.
 4. **S3 only as a caveated arm.** One protected field, one portfolio; a demonstration of the
    measurement, never a fairness finding about a real book.
 
@@ -395,7 +403,7 @@ with no measured component is a literature review in a table.
 | **An "explanation method benchmark" across many models** | Only one family is CPU-viable on the 8 GB box (TabICL v2: 14.4 min for 32,643 rows from a 1,000-row context; contexts ≥25k SIGKILL, #687). A one-model benchmark is not a benchmark. |
 | **A reserving explanation study** | There is no TFM reserving model to explain; the reserving repo has interval coverage on 464 triangles, not a policy-level model. Coverage there is a *template*, not a result. |
 | **Report v2.5 importance as v3/v3.5 evidence** | D2 ran v2.5; the record says `model_resolved_version: v2.5` [L3]. Any re-use must be relabelled or rerun. |
-| **Quote "1–22% release move" as a finding** | It is a repo prior; the paired v3→v3.5 fold test is explicitly unrun [L8, §16.6]. Run S4(b) before quoting a magnitude. |
+| **Quote "1–22% release move" as a finding** | It is a repo prior; paired tests exist for §17–§20/§24–§25 but the §16 cells outside `bemtl97_amount` seed 42 are unpaired and §25.4 shows alias movement [L8]. Quote same-day pairs, not a magnitude. |
 | **Claim fairness properties from S3 alone** | One sex field on two motor/lapse portfolios; no protected-attribute analysis exists in the archive [L5]. The external fairness study of TabPFN is non-insurance and finds improvements "moderate and inconsistent" [R2]. |
 | **Claim "TFM explanations are more/less stable" before the interval** | That is the hypothesis S1 tests; five-seed estimates proved four-fold wrong at this effect size [L1, §4]. |
 | **Use Spanish data as a primary arm** | Its provenance and licence are unverified [L4]; use only with the status stated in every table. |
@@ -452,7 +460,7 @@ with no measured component is a literature review in a table.
 | L5 | `paper/manuscript/4.3-discussion-practice.tex` | "the archive contains no explainability, fairness or regulatory assessment; those would be argument, not findings" |
 | L6 | `tabpfn-reserving` repository, readiness note | interval coverage on 464 reserving triangles: Mack 74.6/79.3 vs model 78.0/84.7 at 90/95 |
 | L7 | `docs/shared/tfm_insurance_literature_frontier.md` §5 | "Still open. No published study measures explanation stability for a TFM on insurance data…"; licences |
-| L8 | `docs/experiments/frontier-benchmark/tabpfn_vs_gbdt_baselines_finetuning.md` §16.6 | paired v3→v3.5 fold test unrun; per-fold arrays exist |
+| L8 | `docs/experiments/frontier-benchmark/tabpfn_vs_gbdt_baselines_finetuning.md` §16.6, §17–§20, §24–§25 | §16 regression/count paired test remains unpaired outside `bemtl97_amount` seed 42; paired v3→v3.5/v4 tests exist in §17–§20/§24–§25 |
 | L9 | `data/raw/eudirectlapse.csv` | `polholder_gender`; premium block; `vehicl_region` |
 | L10 | `docs/plans/651-diagnostics-chance.md` | Jaccard must be read against chance-overlap baseline |
 | L11 | `data/raw/uslapseagent.csv` | `gender` column |

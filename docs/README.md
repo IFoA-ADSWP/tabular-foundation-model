@@ -133,6 +133,14 @@ The report-level index is `docs/REPORT_REGISTRY.md` and is deliberately not rest
 | `shared/levers_assessment.md` | Technical | Scripts/v3 | Scoping: fine-tuning, HPO, ensembling (no new runs, 2026-08-04) |
 | `experiments/frontier-benchmark/class_imbalance_analysis_summary.md` | Technical | Notebook | Imbalance effects; null result confirmed by master §11 |
 
+## Research notes (proposed)
+
+| Doc | Audience | Status | Purpose |
+| --- | --- | --- | --- |
+| `shared/explainability_governance_empirical_research.md` | Technical + decision-makers | Proposed (#782) | Candidate empirical studies on explainability and governance for insurance TFMs |
+| `shared/explainability_layer_methods_and_evaluation.md` | Technical | Proposed (#783) | Methods, evaluation matrix and reference design for an explainability layer |
+| `shared/explainability_layer_insurance_assurance.md` | Actuary + technical | Proposed (#783) | Sufficiency criteria, obligation→artefact→test map, report schema and acceptance protocol |
+
 ## Design specs (proposed → implemented trail)
 
 | Doc | Status | Purpose |
