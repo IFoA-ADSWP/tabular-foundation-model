@@ -113,8 +113,8 @@ carried by §1.
 ## 4. Three regimes, two sample sizes, and what the larger one did
 
 2,000-row subsample (1,500 train / 500 test), identical rows across methods and regimes, both methods
-refitted in every cell. The linear model's column is unaffected by the TabPFN version, so only the
-right-hand side moves between runs.
+refitted in every cell. Both runs below are `v3_default`; the five-seed and sixty-six-seed rows are
+shown separately because their Linear means differ over different seed subsets.
 
 Five seeds (`v3_default`):
 

@@ -18,20 +18,21 @@ explanation it can test on its own -- feature coverage -- directly.
   low-variance linear fit is the better inductive bias. Nothing is missing; the extra flexibility
   costs more than it buys.
 
-Both families see the same folds and the same rows in the regimes below; only the feature set
-changes. The `engineered` regime hands TabPFN the linear model's own fitted log-odds plus a single
-principal component of the collinear premium block; the `authored` regime replaces the circular
-engineered column with a raw-values additive summary (#460). **If TabPFN still trails the linear
-model when it has the linear model's functional form as a column, feature coverage is refuted on this
-dataset** and additive structure is what remains.
+Both families see the same folds and the same rows in the script's four regimes (`benchmark`,
+`glm_top5`, `engineered`, `authored`); only the feature set changes. The `engineered` regime hands
+TabPFN the linear model's own fitted log-odds plus a single principal component of the collinear
+premium block; the `authored` regime replaces the four premium columns with a raw-values additive
+summary `premium_sum_z` (#460). **If TabPFN still trails the linear model when it has the linear
+model's functional form as a column, feature coverage is refuted on this dataset** and additive
+structure is what remains.
 
 **The version boundary, stated where a reader will meet it.** The regimes were first run at `v2_5`
 because the repo pin then was `tabpfn>=6,<7` (6.4.1 enumerates only V2/V2_5) -- a pin, not a
 capability limit. They were re-run at `v3_default` by loading the gated v3 checkpoint with `tabpfn`
 8.5.0 in an isolated environment, and the record names the package-resolved version, checkpoint and
 sha256 for what it loads (ADR 0003). The regime comparison is a **within-experiment paired
-comparison** (same version, folds and rows; one feature set changed). The v2.5 and v3 results are
-kept in separate tables in the explanation, never mixed in one delta.
+comparison** (same version, folds and rows; one feature set changed). The explanation reports only
+`v3_default` regime tables; `v2_5` appears only in §1 as superseded history.
 
 **The wrongness check.** The committed §14.10 baselines are re-derived from
 `scripts/eval/lapse_benchmark_v1/results_per_split.csv` and the script exits non-zero if they do not
