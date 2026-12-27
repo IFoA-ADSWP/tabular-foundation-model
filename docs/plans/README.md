@@ -4,7 +4,7 @@ One file per task: `docs/plans/<task>.md`. Write it **before** non-trivial work,
 change. A plan outranks a fresh ticket — check this directory before speccing or building, because the ticket
 you are about to write may already be covered.
 
-**This index is the only map.** Of the 116 plans, 112 are linked from no other document; a handful are
+**This index is the only map.** Of the 117 plans, 113 are linked from no other document; a handful are
 mentioned elsewhere.
 
 Each row carries the plan's own first heading, so the index cannot drift from the file it points at. The
@@ -17,12 +17,13 @@ since merged, and the pull request that merged it is the record of what happened
 the fact: a plan that says proposed stays that way unless its author amends it, because rewriting the status
 of a plan after the data would make the trail say something it did not.
 
-## Current, agreed or implemented — 101 plans
+## Current, agreed or implemented — 102 plans
 
 Newest first, by ticket number where the filename carries one.
 
 | Plan | What it settles |
 | --- | --- |
+| [`425-bootstrap-outcome.md`](425-bootstrap-outcome.md) | a failed bootstrap reaches the launcher as a failure (#425) |
 | [`547-era-policy.md`](547-era-policy.md) | state the permitted claim eras in AGENTS.md (#547) |
 | [`retro-guardrails.md`](retro-guardrails.md) | staged-only evidence check in the pre-commit hook |
 | [`contributions-timeline.md`](contributions-timeline.md) | cross-repository contributions timeline |

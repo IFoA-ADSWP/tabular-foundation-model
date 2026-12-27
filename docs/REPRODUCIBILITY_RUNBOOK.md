@@ -601,7 +601,15 @@ The bootstrap then runs its own gates before any arm: GPU check → clone → in
 `tabpfn==8.5.0` → **torch/CUDA check** → **TabPFN auth preflight** (forces the gated
 weight download and prints the licence decision inputs). A failure there costs ~2
 minutes and ~$0.02 instead of a doomed 16-arm batch, and the bootstrap emits
-`BOOTSTRAP FINISHED` on every exit path so the runner never polls out its ceiling.
+`BOOTSTRAP FINISHED` on every exit path so the runner never polls out its ceiling. Alongside it
+the box emits a terminal result line:
+
+```
+########## BOOTSTRAP RESULT outcome=<ran|refused|failed> rc=<n> reason=<text> ##########
+```
+
+The launcher sets its exit status from that result, fails closed on a missing, unrecognised or
+non-zero result, and records `outcome` and `outcome_reason` in the run record (#425).
 
 Artifacts land in `outputs/gpu-pilot/`: `pilot_metrics.parquet`,
 `pilot_predictions.parquet`, plus a per-run JSON and `run_ledger.csv`. They are
@@ -815,13 +823,14 @@ If a figure looks absurd, rebuild from `run_*.json` — the ledger can be wrong,
 were not.
 
 **Every run records its own cost.** `vast_run.sh` writes `outputs/gpu-pilot/run_<stamp>.json`
-plus an appended `outputs/gpu-pilot/run_ledger.csv` with 19 columns:
-
-```
-run_id, instance_id, gpu_name, dph_total, gpu_ram_gb, cpu_ram_gb, reliability,
-cuda_max_good, image, transport, arms, disk_requested_gb,
-t_create, t_running, t_end, wall_seconds, wall_minutes, est_cost_usd, bootstrap_rc
-```
+plus an appended `outputs/gpu-pilot/run_ledger.csv`, whose columns are the record's fields —
+currently `run_id`, `instance_id`, `gpu_name`, `dph_total`, `gpu_ram_gb`, `cpu_ram_gb`,
+`reliability`, `cuda_max_good`, `image`, `transport`, `arms`, `machine_id`, `host_id`,
+`attempt`, `credit_before_usd`, `disk_requested_gb`, `t_create`, `t_running`, `t_end`,
+`wall_seconds`, `wall_minutes`, `est_cost_usd`, `bootstrap_rc`, `outcome`, `outcome_reason`
+and `abort_reason`. `outcome` is the bootstrap's terminal result (`ran` / `refused` /
+`failed`) and `outcome_reason` its single-line reason (#425); a launch that failed before a
+result landed records `failed` with the abort reason.
 
 `t_create` → `t_end` is the billable window (billing starts at create, not at `running`).
 Records are written in the `trap` **before** the instance is destroyed, so a failed run still
