@@ -61,6 +61,17 @@ def _launcher_repo(tmp_path):
     citation = GH.parent / "check_citations.py"
     if citation.is_file():
         shutil.copy2(citation, repo / "scripts" / "check_citations.py")
+    # The launcher's poll guard reads a declared experiment's seed count from the registry
+    # (#826); the scratch repo needs the module and the committed registry to answer that.
+    for relative in (
+        "src/experiment_spec.py",
+        "scripts/eval/insurance_benchmark_v1/experiments.toml",
+    ):
+        source = REPO_ROOT / relative
+        if source.is_file():
+            destination = repo / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, destination)
     # keys.sh owns reading the secrets. Replace it with a stub so this test needs no
     # ~/.config/tfm/keys.env, makes no auth call, and cannot leak a live token into a
     # payload that the mock then writes to disk.
@@ -405,6 +416,26 @@ def test_the_estimate_can_be_lowered_for_a_faster_rung(tmp_path):
     )
     assert "cannot finish inside the poll window" not in result.stderr
     assert (state / "created.txt").exists(), result.stdout + result.stderr
+
+
+def test_a_declared_multi_seed_experiment_is_priced_by_its_whole_range(tmp_path):
+    """Omitting --seeds runs the whole declared range, so the poll guard must count it (#826)."""
+    state, result = _launch(tmp_path, "--experiment", "spanish_motor_lapse_cell")
+    combined = result.stdout + result.stderr
+
+    assert result.returncode == 2, combined
+    assert "cannot finish inside the poll window" in combined, combined
+    assert "26 seed(s)" in combined, combined
+    assert not (state / "created.txt").exists(), "a refused batch must not provision"
+
+
+def test_an_unknown_experiment_fails_the_guard_before_provisioning(tmp_path):
+    state, result = _launch(tmp_path, "--experiment", "no_such_experiment")
+    combined = result.stdout + result.stderr
+
+    assert result.returncode == 2, combined
+    assert "cannot resolve the seed count of declared experiment 'no_such_experiment'" in combined
+    assert not (state / "created.txt").exists(), "a refused batch must not provision"
 
 
 # --------------------------------------------------------------------------
