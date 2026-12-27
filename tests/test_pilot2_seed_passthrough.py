@@ -429,6 +429,15 @@ def test_a_declared_multi_seed_experiment_is_priced_by_its_whole_range(tmp_path)
     assert not (state / "created.txt").exists(), "a refused batch must not provision"
 
 
+def test_an_unknown_experiment_fails_the_guard_before_provisioning(tmp_path):
+    state, result = _launch(tmp_path, "--experiment", "no_such_experiment")
+    combined = result.stdout + result.stderr
+
+    assert result.returncode == 2, combined
+    assert "cannot resolve the seed count of declared experiment 'no_such_experiment'" in combined
+    assert not (state / "created.txt").exists(), "a refused batch must not provision"
+
+
 # --------------------------------------------------------------------------
 # 4. A batch proves the seeds it wrote (#429)
 # --------------------------------------------------------------------------

@@ -1783,10 +1783,10 @@ def main():
         "epochs": config["epochs"],
         "legacy_config_keys_ignored": list(LEGACY_UNUSED_KEYS),
         "seeds": seeds,
-        # The document a multi-seed declared design was fixed against (#450). null means this
-        # launch named no declared experiment — an ad-hoc multi-seed run carries no declared
-        # pre-registration, and a single-seed declaration declares no seed count; a declared
-        # multi-seed experiment cannot parse without one (#826).
+        # The document a multi-seed declared design was fixed against (#450). null means no
+        # declared multi-seed pre-registration: either the launch named no declared experiment
+        # (an ad-hoc multi-seed run carries none), or it named a single-seed declaration, which
+        # declares no seed count. A declared multi-seed experiment cannot parse without one (#826).
         "preregistration": (DECLARED_EXPERIMENT or {}).get("preregistration"),
         "folds": folds,
         "rung": rung_name,

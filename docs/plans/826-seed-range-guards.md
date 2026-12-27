@@ -11,7 +11,8 @@
   count cannot be read.
 - `scripts/run_pilot.py`: `_parse_seeds` refuses duplicate seeds (e.g. `--seeds 331,331`) with a
   named error; the manifest's null-`preregistration` comment now states what null actually means
-  (no declared experiment; an ad-hoc multi-seed run is allowed and carries null).
+  (no declared multi-seed pre-registration: no declared experiment, or a single-seed declaration;
+  an ad-hoc multi-seed run is allowed and carries null).
 - Tests: declared-cell poll refusal in `tests/test_pilot2_seed_passthrough.py`; duplicate seeds
   and the ad-hoc manifest in `tests/test_pilot_registry.py`; every committed pilot experiment
   carrying a preregistration has its file on disk in `tests/test_experiment_spec.py`.
