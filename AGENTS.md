@@ -73,6 +73,10 @@ meaningful against the version it was measured with.
 Doc-heavy repo: `TASKS.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `docs/` with a roadmap and a
 dashboard. Treat those as tracked artifacts — if a change makes one stale, update it.
 
+**Cross-repository history.** `docs/CONTRIBUTIONS_TIMELINE.md` maps dated milestones and conference
+talks across the ADSWP TFM programme, including `tfm-benchmarking-finetuning`, `tfm-harness`,
+`tfm-explainability` and the supporting `fm4sd` corpus.
+
 **Data hygiene.** `data/`, `outputs/`, `catboost_info/`, `legacy/` and `notebooks/` hold
 experiment outputs. Do not treat them as source; do not regenerate or delete them casually.
 
