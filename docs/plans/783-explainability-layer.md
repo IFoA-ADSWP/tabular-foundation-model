@@ -18,7 +18,8 @@ research. This amendment:
   states the timing context (`coil2000`, 85 features, 1,500-row context, `n_estimators=1`);
 - re-scopes S4/Study C/T5 and the no-go list across all three notes against the paired version
   tests already in master report §17–§20/§24–§25; the residual unpaired cells are §16's
-  regression/count tier outside `bemtl97_amount` seed 42;
+  regression/count tier outside `bemtl97_amount` seed 42, and their absent `v3_default` predictions
+  need separate approved generation (the $0 scope is existing-array/explanation checks only);
 - fixes the licence citation point, study-order wording, T9's protocol pointer and the
   KernelICL/GAMformer identifiers;
 - marks all three notes **proposed**, registers them in `docs/REPORT_REGISTRY.md`, adds their rows

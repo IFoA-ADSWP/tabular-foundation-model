@@ -334,8 +334,9 @@ explanation record sits beside the benchmark records rather than in a new store.
 | Mechanistic probes / SAE | ❌ | ❌ on 8 GB M1 | ⚠️ | 8 GB M1 cannot host the analysis; needs a rented GPU |
 
 **Feasibility numbers from the local record.** A 1,500-row fit is 46 s on MPS at v3, 21 s at v2.5
-[L1, §1]; on `coil2000` (85 features, 1,500-row context, `n_estimators=1`) one 500-row prediction
-call is 27.7 s, and ten stacked permuted copies 84.6 s [L2, measurement A]. TabICL v2 on CPU: one
+[L1, §1]; on `coil2000` (85 features, 1,500-row context, `n_estimators=1`, D2's `tabpfn 6.4.1`/v2.5
+run) one 500-row prediction call is 27.7 s, and ten stacked permuted copies 84.6 s
+[L2, measurement A]. TabICL v2 on CPU: one
 fold of 163,212 rows with a 1,000-row context took 862 s to predict (26 ms/query row), and contexts
 ≥ 25,000 rows were SIGKILLed on the 8 GB box [L13]. That last number is why a multi-model
 explanation benchmark is not in scope: the second family cannot run at a realistic context size on
@@ -370,7 +371,7 @@ the available hardware.
   governance map already marks Art. 14 oversight as "No — needs a human/partner setting").
 - Multi-model explainability benchmark — only one family is CPU-viable at a usable context size
   [L13]. (GAMformer [R12] is a different architectural route, not a post-hoc bridge.)
-- Fairness layer — one protected field on two portfolios; the no-go list stands.
+- Fairness layer — one protected attribute type (sex) on two portfolios; the no-go list stands.
 - An "assurance framework" headline — a framework with no measured component is a literature review
   (the prior note's own conclusion).
 
@@ -493,8 +494,9 @@ conformal wrapper where exchangeability is assumed (conformal coverage, prior pa
 is a model change requiring re-validation, not a patch. Coverage below nominal by more than 2 SE is
 a finding that intervals cannot substitute for validation.
 
-**Cost.** 2–3 days, $0 — arrays exist; the work is a paired test, a hash check, a range check and a
-coverage table.
+**Cost.** 2–3 days for the hash/replay, range and coverage checks on existing arrays ($0); the
+residual §16 paired cells need their absent `v3_default` per-fold predictions generated, which is a
+paid API run (or a local fit) not authorised by this plan and not part of the $0 scope.
 
 **Licence.** Committed data and weights; research only.
 
@@ -503,8 +505,8 @@ OOD flagging and coverage into pass/fail evidence on a real TFM, completing the 
 version cells rather than claiming the first version test (already §17–§20, §24–§25)."
 
 **No-go.** If the per-fold arrays are not byte-intact or the `test_index` join fails, replay cannot
-be proven and the section reduces to a checklist; if only aggregate deltas survive, the paired test
-is impossible and must not be claimed.
+be proven and the section reduces to a checklist; the residual §16 cells stay unpaired unless their
+`v3_default` predictions are generated, and must not be claimed as tested from aggregate deltas.
 
 
 ---

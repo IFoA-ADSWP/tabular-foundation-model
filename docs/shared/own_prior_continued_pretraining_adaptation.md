@@ -219,7 +219,7 @@ stable and prior methods remain better.
   the closest thing to an OOD result: small changes.
 - **Calibration and OOD** are untested for adapted TFMs on insurance data; the governance note
   records no published stability/acceptance study
-  (`explainability_governance_empirical_research.md` §5.2). That is a gap, not a negative result.
+  (`explainability_governance_empirical_research.md` §2, §4.2). That is a gap, not a negative result.
 - **The p99 metric is itself under repair.** F37 (magnitude) and F38 (indicator alignment) both
   returned CIs containing zero under an exact reproduction of F31's protocol — the tail ratio's
   trustworthiness is *UNRESOLVED*, and the metric's world is "consistent with tracking marginal

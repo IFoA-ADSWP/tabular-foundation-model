@@ -439,7 +439,7 @@ is that a handful of draws inflates an effect roughly four-fold.
 | **T6 — coverage** | Nominal vs empirical coverage of quantiles; conformal wrapper | Empirical within 2 SE of nominal, or the failure is reported | S4 |
 | **T7 — OOD** | Share of query rows outside context range; score gap there | OOD share reported per feature; flagged rows excluded or escalated | S4 |
 | **T8 — subgroup** | Brier/ECE by sex; attribute-drop flip rate | Gap interval excludes zero at the 2% floor | S3 |
-| **T9 — toolkit validation** | Synthetic ground-truth recovery; replay/hash checks; red-team proxy test; reviewer study | Recovers known effects; replay repeats; reviewer reads the record correctly | §5.4, §4.3 |
+| **T9 — toolkit validation** | Synthetic ground-truth recovery; replay/hash checks; red-team proxy test; reviewer study | Recovers known effects; replay repeats; reviewer reads the record correctly | §5.2, §4.3, §5.4 |
 
 ### 5.3 Stop conditions and no-go claims
 
@@ -500,9 +500,11 @@ frontier datasets (§24) and the four regression cells re-tested on v4 (§25); t
 cells are §16's regression/count tier outside `bemtl97_amount` seed 42, whose `v3_default` per-fold
 predictions are absent — `docs/experiments/frontier-benchmark/tabpfn_vs_gbdt_baselines_finetuning.md`
 (§16.6, §17–§20, §24–§25). *Metrics:* bit-equality, paired per-fold delta, OOD range share,
-coverage table. *Cost:* 2–3 days, $0. *Expected claim:* "a replay and drift harness turning four
-governance assertions into pass/fail evidence, completing the residual paired cells rather than
-claiming the first version test". *No-go:* arrays not byte-intact or the index join fails.
+coverage table. *Cost:* 2–3 days for replay/hash/OOD/coverage on existing arrays ($0); the residual
+§16 paired cells need their absent `v3_default` predictions generated, a paid API run (or local
+fit) not authorised here. *Expected claim:* "a replay and drift harness turning four governance
+assertions into pass/fail evidence, completing the residual paired cells rather than claiming the
+first version test". *No-go:* arrays not byte-intact or the index join fails.
 
 These are the same three the discovery note proposed. Its headline table ranks S1 first, while its
 §5.1 execution sequence puts **S2 first (one day), S1 as the paper, S4 as the governance section**;

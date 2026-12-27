@@ -9,7 +9,7 @@
 > there; **verified (abstract/snippet)** — identifier resolved and claim read in returned abstract
 > or snippet, body not read; **vendor** — first-party claim, not replicated; **unverified** — lead
 > only. Local: **repo** — a file in a mounted repository, cited as `[L#]`. Sources are numbered
-> `[R#]` in §6 and `[L#]` in §6b.
+> `[R#]` in §6.1 and `[L#]` in §6.2.
 >
 > **Scope of the web pass this session:** six searches and four fetches
 > ([R1], [R2], [R3], plus the announced Annex IV page); prior-synthesis sources are marked
@@ -33,7 +33,7 @@ Ranked, the four candidates are:
 |---|---|---|---|---|
 | 1 | **S1 — context-stability and fidelity** | Does a TFM's attribution survive resampling of the context it is computed from? | First measurement on insurance data; distinguishes context-LOCO from permutation importance; uses only local data and a local checkpoint | 1–3 CPU-days, $0 |
 | 2 | **S2 — TFM vs GLM agreement** | Does the TFM tell the same *signed* risk story as the incumbent GLM on the same portfolio? | Cheapest study we have: builds directly on the 405-row D2 table [L3]; turns the 0.54 Jaccard into an explained result rather than a reported one | 1–2 days, $0 |
-| 3 | **S4 — replay, drift and OOD flags** | Can a score be replayed from a pinned context, and does a version bump move it? | The governance file as a *tested* artefact, not a checklist; pairs with existing v3/v3.5 per-fold arrays and the reserving coverage evidence [L6] | 2–3 days, $0 |
+| 3 | **S4 — replay, drift and OOD flags** | Can a score be replayed from a pinned context, and does a version bump move it? | The governance file as a *tested* artefact, not a checklist; pairs with the existing §17–§20/§24–§25 paired tests and reserving coverage evidence [L6]; residual §16 cells need absent `v3_default` predictions | 2–3 days; existing-array checks $0, residual predictions need separate approval |
 | 4 | **S3 — proxy reliance on the one protected attribute** | Does dropping gender change the TFM's use of proxies, and more than the GLM's? | Possible only on `eudirectlapse`/`uslapseagent`; cannot be a UK postcode/name study | 1–2 days, $0 |
 
 **The one thing to stop saying.** "The toolkit exists; the acceptance evidence does not" is still
@@ -288,8 +288,9 @@ a **model change requiring re-validation**, not a patch (the archive's 1–22% r
 is the prior for the magnitude; verify against the per-fold arrays rather than quote it). Coverage
 below nominal by more than 2 SE is a finding that intervals cannot be a substitute for validation.
 
-**Cost.** 2–3 days, $0 — the arrays exist; the work is a paired test, a hash check, a range check and
-a coverage table.
+**Cost.** 2–3 days for a hash check, range check and coverage table on existing arrays ($0); the
+residual §16 paired cells need their absent `v3_default` per-fold predictions generated, a paid API
+run (or local fit) not authorised here.
 
 **Strongest realistic claim.** "A replay and drift harness that turns four governance assertions —
 version pinning, context reproducibility, OOD flagging, coverage — into pass/fail evidence on a real
@@ -335,9 +336,10 @@ the final text for the specific use before quoting it as applying to a private i
   *does* have the raw material (test indices, checkpoint hashes, seeds) — so this is the one claim
   that moves from assertion to evidence cheaply, in S4.
 - **"A release moves behaviour 1–22%"** — a repo statement used as a prior; paired version tests now
-  exist for §17–§20/§24–§25, but §25.4 shows the v3.5 alias moved on three of four datasets between
-  September and December 2026 and the §16 cells outside `bemtl97_amount` seed 42 remain unpaired
-  [L8]. Quote only same-day pairs, not a release-move magnitude.
+  exist for §17–§20/§24–§25, but §25.4 shows today's v3.5 outputs differ on three of four datasets
+  (cause not identified; the pattern fits 16 Sep–8 Oct 2026) and the §16 cells outside
+  `bemtl97_amount` seed 42 remain unpaired [L8]. Quote only same-day pairs, not a release-move
+  magnitude.
 - **OOD flagging.** No measurement of what share of query rows sit outside the context range, nor
   what the model does there. S4 computes it from rows already on disk.
 - **Uncertainty intervals as a governance control.** The only coverage evidence is on **reserving
@@ -349,7 +351,7 @@ the final text for the specific use before quoting it as applying to a private i
 - **Third-party API opacity.** The prior synthesis is right that a hosted TFM is a subcontracting
   chain (insurer → lab → cloud). It is *not* evidenced by anything in the archive; the only thing we
   have is the licence and availability catalogue — the weights we measured are non-commercial and
-  derivatives inherit [L7, §4.3]. The governance file must record licence text and hash; that is a
+  derivatives inherit [L5]. The governance file must record licence text and hash; that is a
   document, not a study.
 - **Fairness / proxy discrimination.** Nothing in the archive [L5]. The one protected field available
   is `polholder_gender` in `eudirectlapse` and `gender` in `uslapseagent` [L11]. No postcode, name or
@@ -403,11 +405,11 @@ with no measured component is a literature review in a table.
 | **An "explanation method benchmark" across many models** | Only one family is CPU-viable on the 8 GB box (TabICL v2: 14.4 min for 32,643 rows from a 1,000-row context; contexts ≥25k SIGKILL, #687). A one-model benchmark is not a benchmark. |
 | **A reserving explanation study** | There is no TFM reserving model to explain; the reserving repo has interval coverage on 464 triangles, not a policy-level model. Coverage there is a *template*, not a result. |
 | **Report v2.5 importance as v3/v3.5 evidence** | D2 ran v2.5; the record says `model_resolved_version: v2.5` [L3]. Any re-use must be relabelled or rerun. |
-| **Quote "1–22% release move" as a finding** | It is a repo prior; paired tests exist for §17–§20/§24–§25 but the §16 cells outside `bemtl97_amount` seed 42 are unpaired and §25.4 shows alias movement [L8]. Quote same-day pairs, not a magnitude. |
+| **Quote "1–22% release move" as a finding** | It is a repo prior; paired tests exist for §17–§20/§24–§25 but the §16 cells outside `bemtl97_amount` seed 42 are unpaired and §25.4 shows today's v3.5 outputs differ on three of four datasets (cause not identified) [L8]. Quote same-day pairs, not a magnitude. |
 | **Claim fairness properties from S3 alone** | One sex field on two motor/lapse portfolios; no protected-attribute analysis exists in the archive [L5]. The external fairness study of TabPFN is non-insurance and finds improvements "moderate and inconsistent" [R2]. |
 | **Claim "TFM explanations are more/less stable" before the interval** | That is the hypothesis S1 tests; five-seed estimates proved four-fold wrong at this effect size [L1, §4]. |
 | **Use Spanish data as a primary arm** | Its provenance and licence are unverified [L4]; use only with the status stated in every table. |
-| **Deploy on the measured weights commercially** | v2.5–v3.5 are non-commercial, derivatives inherit [L7, §4.3]; research evidence only. |
+| **Deploy on the measured weights commercially** | v2.5–v3.5 are non-commercial, derivatives inherit [L5]; research evidence only. |
 
 ### 5.3 Access requirements that would open the closed doors
 
