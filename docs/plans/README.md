@@ -4,7 +4,7 @@ One file per task: `docs/plans/<task>.md`. Write it **before** non-trivial work,
 change. A plan outranks a fresh ticket — check this directory before speccing or building, because the ticket
 you are about to write may already be covered.
 
-**This index is the only map.** Of the 127 plans, 123 are linked from no other document; a handful are
+**This index is the only map.** Of the 128 plans, 124 are linked from no other document; a handful are
 mentioned elsewhere.
 
 Each row carries the plan's own first heading, so the index cannot drift from the file it points at. The
@@ -17,7 +17,7 @@ since merged, and the pull request that merged it is the record of what happened
 the fact: a plan that says proposed stays that way unless its author amends it, because rewriting the status
 of a plan after the data would make the trail say something it did not.
 
-## Current, agreed or implemented — 112 plans
+## Current, agreed or implemented — 113 plans
 
 Newest first, by ticket number where the filename carries one.
 
@@ -37,6 +37,7 @@ Newest first, by ticket number where the filename carries one.
 | [`547-era-policy.md`](547-era-policy.md) | state the permitted claim eras in AGENTS.md (#547) |
 | [`retro-guardrails.md`](retro-guardrails.md) | staged-only evidence check in the pre-commit hook |
 | [`contributions-timeline.md`](contributions-timeline.md) | cross-repository contributions timeline |
+| [`813-nano-findings-synthesis.md`](813-nano-findings-synthesis.md) | a synthesis note on the nano-tabpfn-speedrun findings (#813) |
 | [`800-s2-attribution.md`](800-s2-attribution.md) | S2 block-aware TFM-vs-GLM attribution study (#800) |
 | [`v4-drift-retest.md`](v4-drift-retest.md) | prepare the TabPFN v4 version-drift re-test (#775) |
 | [`tfm-harness-adoption.md`](tfm-harness-adoption.md) | adopt pinned tfm-harness as the shared evidence kernel |
