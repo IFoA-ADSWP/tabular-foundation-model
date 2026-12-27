@@ -1464,7 +1464,9 @@ on the calibration axis. Artifacts: `frontier_tuned_baseline_summary.csv`,
 
 > **Update (2026-12-27, inventory #626):** "never worse" is scoped to the nine harness Methods;
 > the two exceptions above are documented, and the `ausprivauto0405` one is overturned on v3.5
-> (§18.3). `bemtl97`'s exception also reverses on v3.5 (§20.3).
+> (§18.3). `bemtl97`'s exception also reverses on v3.5 (§20.3). The "#1 of 14 on AUC and PR-AUC"
+> ranking claim is scoped to those 14 tested models: an exposure-aware GLM outside the set edges
+> TabPFN on `norauto` AUC (§19.4).
 
 ## 14.14 Count/frequency targets reframed as classification — issue #67 (2026-08-07)
 

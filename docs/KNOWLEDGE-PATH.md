@@ -123,7 +123,7 @@ The evidence spine of everything above: `experiments/frontier-benchmark/tabpfn_v
 
 Pair each with its evidence CSVs (`scripts/eval/insurance_benchmark_v1/frontier_results_*.csv`, `reframe_frequency_results.csv`). The wiki (`TabPFN-work-scott/.wiki-content/` or live GitHub wiki) is the summary layer: `Findings-Overview.md` (the "so what" page), `Adoption-Guidance.md` (the decision rule — read this before quoting verdicts), `Findings-Report-Index.md`, `Metrics-Explained.md`, `Reproduction-Guide.md`, `Codebase-Overview.md`. When you need the arc without the detail: `docs/MASTER-REPORT-DIGEST.md` (one paragraph per addendum). To run the experiments yourself and see the exact code behind them: `notebooks/reproducibility/` (README first — three notebooks reproducing §14.11, §14.13, §14.14 by calling the canonical scripts).
 
-By the end of this stage: you can explain what changed between §4 and §14.14 and *why*, and name the three most robust results (GLM never dominated; AUC #1 on 6/6 classification; regression stays GBDT).
+By the end of this stage: you can explain what changed between §4 and §14.14 and *why*, and name the three most robust results (GLM never dominated; AUC #1 on 6/6 classification among the nine harness Methods — an exposure-aware GLM edges `norauto`, §19.4; regression stays GBDT).
 
 ## Stage 5 — Skills & reporting workflow (2–3 h)
 
@@ -316,7 +316,7 @@ The addendum arc (§4 → §14.14) is the scientific-method lesson, one addendum
 | §12 | Why did v1 look lopsided? | Setup artifacts separated from genuine limits; context-ceiling framing later corrected |
 | §13 | Is it size? | 8/9 home-turf wins — size story dead for classification |
 | §14 | Where does TabPFN sit on efficiency? | Frontier: GLM never dominated; TabPFN = 10M-param top-right anchor |
-| §14.11 | Does ranking survive proper metrics? | **Retraction:** ausprivauto0405 "DOMINATED" → calibration tie + suite-best AUC; TabPFN AUC 6/6 |
+| §14.11 | Does ranking survive proper metrics? | **Retraction:** ausprivauto0405 "DOMINATED" → calibration tie + suite-best AUC; TabPFN AUC 6/6 (nine harness Methods; on v3.5 see §18–§20) |
 | §14.13 | Does tuning dethrone it? | No — still #1 of 14; tuned GBDTs regressed vs their own defaults |
 | §14.14 | Can the weak axis be reframed? | Yes — count→classification inverts the frequency verdict |
 

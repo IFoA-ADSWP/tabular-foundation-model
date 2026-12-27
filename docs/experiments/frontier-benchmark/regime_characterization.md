@@ -65,7 +65,8 @@ cells** — all six ≤5K cells plus both small full-size cells (coil2000 9,822,
 fold-noise margin.
 
 Totals across the 14 tasks: **6 wins, 2 fold-noise ties, 6 losses; on the parsimony
-frontier 7 of 12 frontier datasets** (one-pager §"The evidence"; §14.4). **The counts are over different
+frontier 7 of 12 frontier datasets** (one-pager §"The evidence"; §14.4) — v3 counts; the
+`eudirectlapse` loss is withdrawn (§17.3). **The counts are over different
 sets**, which is why they do not add up to each other: the 14 tasks are the 12 frontier datasets plus the
 two lapse studies at the foot of the table (`spanish_motor_lapse`, `eudirectlapse`); the 6 wins are the
 five frontier bests plus Spanish lapse; and the 7 on the frontier are those five plus the two fold-noise
@@ -141,9 +142,10 @@ this is among the nine harness Methods — an exposure-aware GLM edges `norauto`
 on v3.5 the `ausprivauto0405` calibration exception does not hold (§18), the `norauto` and
 `bemtl97` LightGBM losses reverse (§19, §20), and the `eudirectlapse` row is withdrawn (§17.3).)* ausprivauto0405 was TabPFN's only outright frontier
 domination (7-param logisticglm beats it beyond SE on log loss, §14.7; retracted on the
-full metric set, §14.11.3); eudirectlapse goes to LR all 5 folds (§14.10); norauto and
-bemtl97 reduce TabPFN to a beyond-SE fold-noise tie on log loss (§14.6, §14.3) while
-TabPFN still wins AUC (2.5–2.6 SE, §14.11.3). GLM gap ≈ 0 ⇒ no log-loss win, in 4/4
+full metric set, §14.11.3); eudirectlapse goes to LR all 5 folds (§14.10 — withdrawn, did not
+reproduce, §17.3); norauto and bemtl97 reduce TabPFN to a beyond-SE fold-noise tie on log loss
+(§14.6, §14.3) while TabPFN still wins AUC (2.5–2.6 SE, §14.11.3; nine harness Methods — an
+exposure-aware GLM edges `norauto`, §19.4). GLM gap ≈ 0 ⇒ no log-loss win, in 4/4
 cases.
 
 *Contradicted direction (a): thin signal is necessary but NOT sufficient — 4 of the 10
@@ -211,7 +213,8 @@ won every classification task tested (8/9 sweep cells including the two full-siz
 > **Expect otherwise:** TabPFN dominated on the trade-off at scale — every off-frontier
 > frontier point sits at ≥53.5K rows (`plot_money_chart.py`) — with no edge when the GLM
 > floor already sits within ~2% of achievable (ausprivauto0405, eudirectlapse, norauto,
-> bemtl97: GLM gap ≈ 0 ⇒ no log-loss edge, no win in 4/4 — note §14.11 AUC rescore:
+> bemtl97: GLM gap ≈ 0 ⇒ no log-loss edge, no win in 4/4 (v3; `eudirectlapse` withdrawn
+> §17.3; §18–§20 for v3.5) — note §14.11 AUC rescore:
 > TabPFN holds the ranking edge even in GLM-captured regimes among the nine harness
 > Methods (norauto, bemtl97, ausprivauto0405; an exposure-aware GLM edges `norauto` on
 > AUC, §19.4)), and no edge on frequency targets at scale even

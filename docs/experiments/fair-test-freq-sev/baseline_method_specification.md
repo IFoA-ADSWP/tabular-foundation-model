@@ -160,8 +160,9 @@ leaves unanswered.
 What must **not** happen: fitting Poisson to `log(amount)`. That is a count likelihood on a
 continuous log target, and §14.8 of the master report records it as catastrophic
 ("zero-inflation trap… poissonglm catastrophic on log1p amount") — a reading that included the
-`nclaims` target leak; §22.4/§22.6 supersede it (clean `bemtl97_amount`: no model beats the mean
-except by 1.4–2.6% RMSE, §22). Cite §22.4, not §14.8, as the cautionary tale.
+`nclaims` target leak; §22.4/§22.6 supersede it (clean `bemtl97_amount`: the best model beats the
+null mean by only 0.9%, and TabPFN trails LightGBM by 1.4–2.6% RMSE, §22.4). Cite §22.4, not
+§14.8, as the cautionary tale.
 
 ### 3.4 Categorical handling
 
