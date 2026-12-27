@@ -64,14 +64,22 @@ need a re-fit: `--fairtest reemit --instance ID` reboots the kept box and its on
 sealed captures (`vastai execute` and SSH cannot do this).
 
 **Version pinning is load-bearing.** Legacy reports were produced against TabPFN v2 era;
-current verdicts are pinned to `v3_default` (tabpfn-client 0.3.3). `docs/MODEL_VERSIONS.md`
-records the timeline and what flipped. Never mix version eras in a claim — a number is only
-meaningful against the version it was measured with.
+current verdicts are split across three model lines — canonical classification on `v3_default`
+(`tabpfn-client` 0.3.3), the regression/count and re-test tiers on `v3.5_default` (0.6.0), and
+four regression cells on `v4_default` (0.11.4). One claim, one era, stated: a claim may also
+stand on another era — the zero-inflation study records `tabpfn-client` 0.5.3 — only when its
+document states the era it was measured with. `docs/MODEL_VERSIONS.md` records the timeline
+and what flipped. Never mix version eras in a claim — a number is only meaningful against the
+version it was measured with.
 
 `requirements.lock` exists alongside `requirements.txt`; use the lock.
 
 Doc-heavy repo: `TASKS.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `docs/` with a roadmap and a
 dashboard. Treat those as tracked artifacts — if a change makes one stale, update it.
+
+**Cross-repository history.** `docs/CONTRIBUTIONS_TIMELINE.md` maps dated milestones and conference
+talks across the ADSWP TFM programme, including `tfm-benchmarking-finetuning`, `tfm-harness`,
+`tfm-explainability` and the supporting `fm4sd` corpus.
 
 **Data hygiene.** `data/`, `outputs/`, `catboost_info/`, `legacy/` and `notebooks/` hold
 experiment outputs. Do not treat them as source; do not regenerate or delete them casually.
@@ -92,6 +100,17 @@ same commit that carries the plan.
 
 Every change is reviewed before merge, in a fresh context, against the plan and the
 judgement calls in `CODING_STANDARDS.md`.
+
+**Review is a convention, not a GitHub gate** (#463). Branch protection on `main` requires the
+eight CI checks and an up-to-date branch, but `required_approving_review_count` is 0: a green
+`MERGEABLE/CLEAN` pull request has passed CI, not review. What replaces the gate is a
+**recorded** review: before merge, the pull request carries (as a PR comment or in its body) a
+fresh-context review of the diff against the plan and `CODING_STANDARDS.md`, stating either
+"reviewed, no findings" or each finding and whether it is fixed in the PR before merge or filed
+as an issue; findings are never fixed silently on `main`. A review pass over a merged change
+records its outcome on the tracking issue (#463 records the five-PR retroactive pass). This keeps
+the convention checkable in the pull-request history without requiring a second collaborator's
+approval.
 
 ## Branch protection — admin, once
 

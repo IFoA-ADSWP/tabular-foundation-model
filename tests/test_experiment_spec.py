@@ -586,3 +586,17 @@ def test_the_spanish_cell_resolves_to_its_pre_registered_design():
 
     # The document must exist, or the record would name a file a reader cannot open.
     assert (Path(__file__).resolve().parents[1] / cell.preregistration).is_file()
+
+
+def test_every_committed_pilot_preregistration_file_exists():
+    """A mistyped path must fail the committed registry, not load and run (#826)."""
+    registry = load_registry(REGISTRY)
+    root = Path(__file__).resolve().parents[1]
+    declared = {
+        name: experiment.preregistration
+        for name, experiment in registry.pilot_experiments.items()
+        if experiment.preregistration
+    }
+    assert declared, "expected at least one pilot experiment carrying a preregistration"
+    missing = {name: path for name, path in declared.items() if not (root / path).is_file()}
+    assert not missing, f"preregistration file missing: {missing}"

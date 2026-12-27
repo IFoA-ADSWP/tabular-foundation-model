@@ -4,7 +4,7 @@ One file per task: `docs/plans/<task>.md`. Write it **before** non-trivial work,
 change. A plan outranks a fresh ticket — check this directory before speccing or building, because the ticket
 you are about to write may already be covered.
 
-**This index is the only map.** Of the 112 plans, 108 are linked from no other document; a handful are
+**This index is the only map.** Of the 128 plans, 124 are linked from no other document; a handful are
 mentioned elsewhere.
 
 Each row carries the plan's own first heading, so the index cannot drift from the file it points at. The
@@ -17,12 +17,26 @@ since merged, and the pull request that merged it is the record of what happened
 the fact: a plan that says proposed stays that way unless its author amends it, because rewriting the status
 of a plan after the data would make the trail say something it did not.
 
-## Current, agreed or implemented — 98 plans
+## Current, agreed or implemented — 113 plans
 
 Newest first, by ticket number where the filename carries one.
 
 | Plan | What it settles |
 | --- | --- |
+| [`833-d5-verdict-followups.md`](833-d5-verdict-followups.md) | D5 verdict edge follow-ups (#833) |
+| [`825-d5-explanation.md`](825-d5-explanation.md) | D5 explanation cleanup (#825) |
+| [`822-d5-provenance.md`](822-d5-provenance.md) | D5 model-version provenance through the shared resolver (#822) |
+| [`823-d5-verdict-edges.md`](823-d5-verdict-edges.md) | D5 verdict and record edges (#823) |
+| [`827-seam-audit.md`](827-seam-audit.md) | close the box-environment seam the audit missed (#827) |
+| [`826-seed-range-guards.md`](826-seed-range-guards.md) | seed-range guards on the paid path and pilot runner (#826) |
+| [`824-d5-category-encoding.md`](824-d5-category-encoding.md) | fit D5 category codes on train and map test through them (#824) |
+| [`463-review-convention.md`](463-review-convention.md) | review as a recorded convention, with the five-PR review pass (#463) |
+| [`660-claim-amendments.md`](660-claim-amendments.md) | apply the superseded-claim amendments the inventory names (#660) |
+| [`604-run-summary.md`](604-run-summary.md) | a read-only summary of a paid run's log and chunk progress (#604) |
+| [`425-bootstrap-outcome.md`](425-bootstrap-outcome.md) | a failed bootstrap reaches the launcher as a failure (#425) |
+| [`547-era-policy.md`](547-era-policy.md) | state the permitted claim eras in AGENTS.md (#547) |
+| [`retro-guardrails.md`](retro-guardrails.md) | staged-only evidence check in the pre-commit hook |
+| [`contributions-timeline.md`](contributions-timeline.md) | cross-repository contributions timeline |
 | [`813-nano-findings-synthesis.md`](813-nano-findings-synthesis.md) | a synthesis note on the nano-tabpfn-speedrun findings (#813) |
 | [`800-s2-attribution.md`](800-s2-attribution.md) | S2 block-aware TFM-vs-GLM attribution study (#800) |
 | [`v4-drift-retest.md`](v4-drift-retest.md) | prepare the TabPFN v4 version-drift re-test (#775) |

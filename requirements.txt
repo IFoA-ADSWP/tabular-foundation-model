@@ -13,7 +13,7 @@ tfm-harness @ git+https://x-access-token:${TFM_HARNESS_TOKEN}@github.com/IFoA-AD
 
 # TabPFN and extensions
 tabpfn==8.5.0          # v3_default; the v2-era path uses requirements-legacy.txt
-tabpfn-client==0.3.3   # every benchmark verdict is stamped to 0.3.3 (see notebooks/reproducibility/README.md)
+tabpfn-client==0.3.3   # benchmark environment pin; a claim may name another era if it states it (see AGENTS.md, docs/MODEL_VERSIONS.md)
 # tabpfn-extensions is v2-only: it requires tabpfn<7. See requirements-legacy.txt.
 
 # Optional: boosted tree baselines
