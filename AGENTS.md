@@ -101,6 +101,17 @@ same commit that carries the plan.
 Every change is reviewed before merge, in a fresh context, against the plan and the
 judgement calls in `CODING_STANDARDS.md`.
 
+**Review is a convention, not a GitHub gate** (#463). Branch protection on `main` requires the
+eight CI checks and an up-to-date branch, but `required_approving_review_count` is 0: a green
+`MERGEABLE/CLEAN` pull request has passed CI, not review. What replaces the gate is a
+**recorded** review: before merge, the pull request carries (as a PR comment or in its body) a
+fresh-context review of the diff against the plan and `CODING_STANDARDS.md`, stating either
+"reviewed, no findings" or each finding and whether it is fixed in the PR or filed as an issue.
+Findings are filed as issues, never fixed silently on `main`. A review pass over a merged change
+records its outcome on the tracking issue (#463 records the five-PR retroactive pass). This keeps
+the convention checkable in the pull-request history without requiring a second collaborator's
+approval.
+
 ## Branch protection — admin, once
 
 Two settings on `main`. A pull request cannot apply or verify either, so they stay a setup
