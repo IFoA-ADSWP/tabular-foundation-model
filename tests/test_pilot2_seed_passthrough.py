@@ -157,7 +157,17 @@ def _launch(tmp_path, *launcher_args, extra_env=None, assume_yes=True):
         "TMPDIR": str(tmp_path / "tmp"),
     }
     # The stub keys.sh owns the token here; an exported one would only add a warning.
-    env.pop("TABPFN_TOKEN", None)
+    # Never let an ambient credential reach a captured onstart payload: the mock redacts
+    # TABPFN_TOKEN only, and these are forwarded now (#827).
+    for _name in (
+        "TABPFN_TOKEN",
+        "HF_TOKEN",
+        "HUGGINGFACE_HUB_TOKEN",
+        "TABPFN_ENV_FILE",
+        "TABPFN_MODEL_PATH",
+        "TFM_WEIGHTS_MANIFEST",
+    ):
+        env.pop(_name, None)
     env.update(extra_env or {})
     (tmp_path / "tmp").mkdir()
     (tmp_path / "home").mkdir()
@@ -788,16 +798,56 @@ _BOX_ENVIRONMENT = {
 def _env_reads(path):
     """Every $VAR / ${VAR} a shell script reads, ignoring comments and quoted literals."""
     import re
-    import shlex
 
+    var_re = re.compile(r"\$(?:\{([A-Z_][A-Z0-9_]{2,})\}?|([A-Z_][A-Z0-9_]{2,}))")
     reads = set()
     for line in path.read_text().splitlines():
-        try:
-            tokens = shlex.split(line, comments=True, posix=True)
-        except ValueError:
-            tokens = [line.split("#", 1)[0]]
-        for token in tokens:
-            reads.update(re.findall(r"\$\{?([A-Z_][A-Z0-9_]{2,})\}?", token))
+        index = 0
+        quote = None
+        while index < len(line):
+            char = line[index]
+            if quote == "'":
+                if char == "'":
+                    quote = None
+                index += 1
+                continue
+            if quote == '"':
+                if char == "\\":
+                    index += 2
+                    continue
+                if char == '"':
+                    quote = None
+                    index += 1
+                    continue
+                if char == "$":
+                    match = var_re.match(line, index)
+                    if match:
+                        reads.add(match.group(1) or match.group(2))
+                        index = match.end()
+                        continue
+                index += 1
+                continue
+            # normal (unquoted) shell text
+            if char == "#" and (index == 0 or line[index - 1] in " \t;&|()"):
+                break
+            if char == "'":
+                quote = "'"
+                index += 1
+                continue
+            if char == '"':
+                quote = '"'
+                index += 1
+                continue
+            if char == "\\":
+                index += 2
+                continue
+            if char == "$":
+                match = var_re.match(line, index)
+                if match:
+                    reads.add(match.group(1) or match.group(2))
+                    index = match.end()
+                    continue
+            index += 1
     return reads
 
 
@@ -936,15 +986,21 @@ def test_comments_and_strings_are_not_counted_as_env_reads(tmp_path):
     script.write_text(
         "# export TFM_IN_COMMENT=1\n"
         "echo 'TFM_IN_STRING' # $TFM_INLINE_COMMENT\n"
+        "echo '$TFM_SINGLE_QUOTED'\n"
+        "echo \"\\$TFM_ESCAPED_DOLLAR\"\n"
+        "echo \"$TFM_DOUBLE_QUOTED\"\n"
         "value=\"${TFM_REAL_READ:-}\"\n"
     )
 
     reads = _env_reads(script)
 
     assert "TFM_REAL_READ" in reads
+    assert "TFM_DOUBLE_QUOTED" in reads
     assert "TFM_IN_COMMENT" not in reads
     assert "TFM_INLINE_COMMENT" not in reads
     assert "TFM_IN_STRING" not in reads
+    assert "TFM_SINGLE_QUOTED" not in reads
+    assert "TFM_ESCAPED_DOLLAR" not in reads
 
 
 def test_operator_env_settings_are_exported_in_the_generated_onstart_payload(tmp_path):
@@ -954,14 +1010,21 @@ def test_operator_env_settings_are_exported_in_the_generated_onstart_payload(tmp
         "HF_TOKEN": "hf_test_token",
         "HUGGINGFACE_HUB_TOKEN": "hf_hub_token",
     }
-    state, result = _launch(tmp_path, "--arms", "A_raw", extra_env=env)
+    state, result = _launch(
+        tmp_path, "--arms", "A_raw",
+        extra_env={**env, "TFM_WEIGHTS_MANIFEST": "/laptop/path.json"},
+    )
     assert (state / "created.txt").exists(), result.stdout + result.stderr
     payload = (state / "onstart.sh").read_text()
 
     for name, value in env.items():
         assert _payload_export(payload, name) == value, name
+    # Box-computed: an operator path is not exported into the onstart script.
+    assert "TFM_WEIGHTS_MANIFEST" not in payload
 
 
 def test_the_weights_manifest_is_box_computed_not_forwarded():
     assert "TFM_WEIGHTS_MANIFEST" not in _launcher_forwards()
     assert "TFM_WEIGHTS_MANIFEST" in _BOX_COMPUTED
+    assert "XDG_CACHE_HOME" not in _launcher_forwards()
+    assert "XDG_CACHE_HOME" in _BOX_ENVIRONMENT

@@ -13,6 +13,9 @@
 - **Forward operator settings the box honours.** `vast_run.sh` now forwards `TABPFN_MODEL_PATH`,
   `TABPFN_ENV_FILE`, `HF_TOKEN` and `HUGGINGFACE_HUB_TOKEN`; `XDG_CACHE_HOME` is listed as
   box-OS environment (not forwarded — a laptop path points nowhere on the rented box).
+  Forwarding preserves an operator setting; the value must still be box-resolvable (a label for
+  the hosted client, a path/file the box can see for the local package). The test harness strips
+  ambient credentials before building an onstart payload so no live token reaches a temp capture.
 - **Stop forwarding `TFM_WEIGHTS_MANIFEST`.** It is box-computed: `bootstrap_pilot.sh` writes
   `/tmp/tfm_weights.json` and exports the variable itself, overwriting any forwarded operator
   path. It moves to the audit's `_BOX_COMPUTED` list so the pass-through loop no longer offers a
