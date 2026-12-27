@@ -271,6 +271,193 @@ def test_unknown_regime_raises(d5):
 
 
 # ---------------------------------------------------------------------------
+# TabPFN provenance: shared resolution, not a filename guess (#822)
+# ---------------------------------------------------------------------------
+def _fake_tabpfn(monkeypatch, *, label, resolved_path, calls, version="8.5.0"):
+    import types
+
+    fake_package = types.ModuleType("tabpfn")
+    fake_package.__version__ = version
+    fake_loading = types.ModuleType("tabpfn.model_loading")
+
+    def resolve_model_version(requested):
+        calls["version_requested"] = requested
+        return types.SimpleNamespace(value=label)
+
+    def resolve_model_path(requested, *, which=None, version=None):
+        calls["path_requested"] = requested
+        calls["which"] = which
+        calls["version"] = version
+        return ([resolved_path] if resolved_path else [], [], [], which)
+
+    fake_loading.resolve_model_version = resolve_model_version
+    fake_loading.resolve_model_path = resolve_model_path
+    monkeypatch.setitem(sys.modules, "tabpfn", fake_package)
+    monkeypatch.setitem(sys.modules, "tabpfn.model_loading", fake_loading)
+
+
+def test_provenance_resolves_the_label_from_the_package_not_the_filename(d5, monkeypatch, tmp_path):
+    import hashlib
+
+    import model_version
+
+    checkpoint = tmp_path / "tabpfn-v3-classifier-v3_default.ckpt"
+    checkpoint.write_bytes(b"tiny-weights")
+    calls = {}
+    monkeypatch.setattr(model_version, "explicit_model_path", lambda: str(checkpoint))
+    _fake_tabpfn(monkeypatch, label="v3.5_default", resolved_path=checkpoint, calls=calls)
+
+    info = d5.tabpfn_provenance()
+
+    assert info["requested"] == str(checkpoint)
+    assert calls["version_requested"] == str(checkpoint)
+    assert calls["path_requested"] == str(checkpoint)
+    assert calls["which"] == "classifier"
+    # The label is whatever the package resolved, not what the filename spells.
+    assert info["resolved_version"] == "v3.5_default"
+    assert info["checkpoint"] == checkpoint.name
+    assert info["checkpoint_sha256"] == hashlib.sha256(b"tiny-weights").hexdigest()
+    assert info["version_source"] == "pinned"
+
+
+def test_provenance_auto_asks_the_package_for_its_default(d5, monkeypatch, tmp_path):
+    import model_version
+
+    calls = {}
+    resolved = tmp_path / "default.ckpt"
+    monkeypatch.setattr(model_version, "explicit_model_path", lambda: None)
+    _fake_tabpfn(monkeypatch, label="v2.5", resolved_path=resolved, calls=calls)
+
+    info = d5.tabpfn_provenance()
+
+    assert calls["version_requested"] is None
+    assert info["requested"] == "auto"
+    assert info["resolved_version"] == "v2.5"
+    assert info["version_source"] == "auto"
+
+
+def test_explicit_auto_ignores_the_environment_for_provenance(d5, monkeypatch, tmp_path):
+    import model_version
+
+    calls = {}
+    env_checkpoint = tmp_path / "from-env.ckpt"
+    env_checkpoint.write_bytes(b"env")
+    resolved = tmp_path / "default.ckpt"
+    monkeypatch.setattr(model_version, "explicit_model_path", lambda: str(env_checkpoint))
+    _fake_tabpfn(monkeypatch, label="v3", resolved_path=resolved, calls=calls)
+
+    info = d5.tabpfn_provenance("auto")
+
+    assert calls["version_requested"] is None
+    assert info["requested"] == "auto"
+    assert info["version_source"] == "auto"
+    assert info["checkpoint"] != env_checkpoint.name
+
+
+def test_a_hosted_label_is_refused_before_the_local_constructor(d5, tmp_path):
+    with pytest.raises(SystemExit, match="hosted-client label"):
+        d5._local_model_path("v3_default")
+    with pytest.raises(SystemExit, match="hosted-client label"):
+        d5._local_model_path("v3.5_default")
+
+    checkpoint = tmp_path / "v3.ckpt"
+    checkpoint.write_bytes(b"x")
+    assert d5._local_model_path(str(checkpoint)) == str(checkpoint)
+    # A bare cached filename and a not-yet-downloaded path are valid local inputs.
+    assert d5._local_model_path("tabpfn-v3-classifier-v3_default.ckpt") == (
+        "tabpfn-v3-classifier-v3_default.ckpt"
+    )
+    assert d5._local_model_path("/cache/not-downloaded-yet.ckpt") == "/cache/not-downloaded-yet.ckpt"
+    assert d5._local_model_path("auto") == "auto"
+    assert d5._local_model_path(None) is None
+
+
+def test_main_reads_model_path_from_the_shared_resolver(d5, monkeypatch, tmp_path):
+    import model_version
+
+    checkpoint = tmp_path / "v3.ckpt"
+    checkpoint.write_bytes(b"x")
+    monkeypatch.setattr(model_version, "explicit_model_path", lambda: str(checkpoint))
+    monkeypatch.delenv("TABPFN_MODEL_PATH", raising=False)
+    captured = {}
+
+    def fake_measure(frame, *, skip_regimes=False, regimes=(), model_path=None, seeds=()):
+        captured["model_path"] = model_path
+        return {
+            "reproduction": {"passed": True, "delta": {"Linear": 0.0}},
+            "premium_collinearity": {"max_abs_correlation": 0.99},
+            "ladder": {"auc_by_k": {"1": {"mean_auc": 0.5}}},
+            "seeds": [],
+            "regimes": None,
+            "tabpfn": {"resolved_version": "v3_default"},
+            "not_tested": {},
+        }
+
+    monkeypatch.setattr(d5, "measure", fake_measure)
+    monkeypatch.setattr(d5, "write_diagnostic_record", lambda record, root=None: tmp_path)
+
+    d5.main(["--run-id", "t", "--skip-regimes"])
+
+    assert captured["model_path"] == str(checkpoint)
+
+
+def test_explicit_model_path_beats_the_environment_and_auto_is_preserved(
+    d5, monkeypatch, tmp_path
+):
+    import model_version
+
+    env_checkpoint = tmp_path / "env.ckpt"
+    env_checkpoint.write_bytes(b"env")
+    explicit = tmp_path / "explicit.ckpt"
+    explicit.write_bytes(b"explicit")
+    monkeypatch.setattr(model_version, "explicit_model_path", lambda: str(env_checkpoint))
+    seen = []
+
+    def fake_measure(frame, *, skip_regimes=False, regimes=(), model_path=None, seeds=()):
+        seen.append(model_path)
+        return {
+            "reproduction": {"passed": True, "delta": {"Linear": 0.0}},
+            "premium_collinearity": {"max_abs_correlation": 0.99},
+            "ladder": {"auc_by_k": {"1": {"mean_auc": 0.5}}},
+            "seeds": [],
+            "regimes": None,
+            "tabpfn": {"resolved_version": "v3"},
+            "not_tested": {},
+        }
+
+    monkeypatch.setattr(d5, "measure", fake_measure)
+    monkeypatch.setattr(d5, "write_diagnostic_record", lambda record, root=None: tmp_path)
+
+    d5.main(["--run-id", "one", "--skip-regimes", "--model-path", str(explicit)])
+    d5.main(["--run-id", "two", "--skip-regimes", "--model-path", "auto"])
+    d5.main(["--run-id", "three", "--skip-regimes"])
+
+    assert seen == [str(explicit), "auto", str(env_checkpoint)]
+
+
+def test_skip_regimes_does_not_refuse_an_unusable_model_path(d5, monkeypatch, tmp_path):
+    import model_version
+
+    monkeypatch.setattr(model_version, "explicit_model_path", lambda: "v3_default")
+
+    def fake_measure(frame, *, skip_regimes=False, regimes=(), model_path=None, seeds=()):
+        return {
+            "reproduction": {"passed": True, "delta": {"Linear": 0.0}},
+            "premium_collinearity": {"max_abs_correlation": 0.99},
+            "ladder": {"auc_by_k": {"1": {"mean_auc": 0.5}}},
+            "seeds": [],
+            "regimes": None,
+            "tabpfn": {"resolved_version": None},
+            "not_tested": {},
+        }
+
+    monkeypatch.setattr(d5, "measure", fake_measure)
+    monkeypatch.setattr(d5, "write_diagnostic_record", lambda record, root=None: tmp_path)
+
+    d5.main(["--run-id", "skip", "--skip-regimes"])
+
+
+# ---------------------------------------------------------------------------
 # The verdict rule
 # ---------------------------------------------------------------------------
 def _regime_block(deltas):

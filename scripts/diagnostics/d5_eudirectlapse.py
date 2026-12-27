@@ -44,7 +44,7 @@ correlation matrix, so the reader can discount that reading.
 from __future__ import annotations
 
 import argparse
-import os
+import re
 import sys
 import warnings
 from pathlib import Path
@@ -780,45 +780,92 @@ def verdict(regimes: dict) -> dict:
     }
 
 
-def tabpfn_provenance(model_path: str | None = None) -> dict:
-    """What the TabPFN arm loaded, named rather than assumed.
+_HOSTED_MODEL_LABEL = re.compile(r"^v\d+(?:\.\d+)?(?:_[A-Za-z0-9]+)?$")
 
-    The label is derived from the checkpoint that was actually loaded, not from the package
-    version and not from what the caller asked for. That distinction is the whole point of
-    ADR 0003: a v2.5 run and a v3 run differ in the model, and `auto` records intent rather
-    than observation.
+
+def _local_model_path(value: str | None) -> str | None:
+    """Normalize a local model path, refusing a hosted-client label (#822).
+
+    `TABPFN_MODEL_PATH` can hold a hosted-client label (`v3_default`), but the local
+    `TabPFNClassifier` accepts only a checkpoint filename/path or `"auto"`. A bare checkpoint
+    filename and a not-yet-downloaded path are both valid (the package resolves/downloads them),
+    so only a bare label is refused here, before the constructor fails deep in the package.
     """
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text:
+        raise SystemExit("model_path must not be empty")
+    if text == "auto":
+        return "auto"
+    if "/" not in text and "\\" not in text and _HOSTED_MODEL_LABEL.match(text):
+        raise SystemExit(
+            f"model_path {value!r} is a hosted-client label; the local tabpfn package needs a "
+            "checkpoint filename or path (e.g. tabpfn-v3-classifier-v3_default.ckpt) or 'auto'"
+        )
+    return text
+
+
+def tabpfn_provenance(model_path: str | None = None) -> dict:
+    """What the TabPFN arm asked for and what the package resolves for it (ADR 0003).
+
+    The shared resolver (`model_version.explicit_model_path`) supplies the request -- env, then
+    .env, then TABPFN_ENV_FILE -- and `tabpfn.model_loading` resolves the checkpoint and its
+    version label exactly as the package will. This function never guesses a label from a
+    filename or from the package version.
+    """
+    from model_version import explicit_model_path
+
+    requested = model_path if model_path is not None else explicit_model_path()
+    if requested == "auto":
+        requested = None
+    source = "pinned" if requested else "auto"
+
     try:
         import tabpfn
-
-        version = getattr(tabpfn, "__version__", None)
     except Exception as error:  # pragma: no cover - environment dependent
-        return {"package_version": None, "error": str(error)}
+        return {
+            "package_version": None,
+            "requested": "auto" if requested is None else requested,
+            "checkpoint": None,
+            "checkpoint_sha256": None,
+            "resolved_version": None,
+            "version_source": source,
+            "resolution_reason": f"{type(error).__name__}: {error}",
+            "note": "tabpfn is not importable, so no checkpoint or version could be resolved",
+        }
 
-    resolved = model_path or "auto"
-    name = Path(resolved).name if model_path else ""
-    if "v3_default" in name:
-        label, source = "v3_default", "pinned"
-    elif model_path:
-        label, source = name or None, "pinned"
-    else:
-        # `auto` with no path: 6.x resolves to v2.5; nothing here can observe v3.
-        label, source = ("v2_5" if str(version).startswith("6.") else None), "auto"
-
+    package_version = getattr(tabpfn, "__version__", None)
+    label = None
+    checkpoint = None
     sha = None
-    if model_path and Path(model_path).is_file():
-        sha = sha256_file(Path(model_path))
+    resolution_reason = None
+    try:
+        from tabpfn.model_loading import resolve_model_path, resolve_model_version
+
+        version = resolve_model_version(requested)
+        label = getattr(version, "value", str(version))
+        paths, _, _, _ = resolve_model_path(requested, which="classifier", version=label)
+        if paths:
+            checkpoint_path = Path(paths[0])
+            checkpoint = checkpoint_path.name
+            if checkpoint_path.is_file():
+                sha = sha256_file(checkpoint_path)
+    except Exception as error:  # pragma: no cover - package helper drift
+        resolution_reason = f"{type(error).__name__}: {error}"
 
     return {
-        "package_version": version,
-        "requested": "auto" if model_path is None else model_path,
-        "checkpoint": name or None,
+        "package_version": package_version,
+        "requested": "auto" if requested is None else requested,
+        "checkpoint": checkpoint,
         "checkpoint_sha256": sha,
         "resolved_version": label,
         "version_source": source,
+        "resolution_reason": resolution_reason,
         "note": (
-            "the label is derived from the checkpoint that loaded; with no path the package's "
-            "`auto` resolves v2.5 on 6.x and nothing here can observe v3"
+            "version is the label the package resolves for the requested checkpoint (or its "
+            "default); checkpoint and sha256 are the package-resolved file, never a filename "
+            "guess made here"
         ),
     }
 
@@ -927,7 +974,15 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit(f"unknown regime(s) {unknown}; choose from {REGIMES}")
 
     frame = load_dataset()
-    model_path = args.model_path or os.environ.get("TABPFN_MODEL_PATH") or None
+    from model_version import explicit_model_path
+
+    requested_path = args.model_path if args.model_path is not None else explicit_model_path()
+    if args.skip_regimes:
+        # No model is constructed; a path that would be refused for a fit must not block the
+        # model-free baselines/ladder run.
+        model_path = requested_path
+    else:
+        model_path = _local_model_path(requested_path)
     measurements = measure(frame, skip_regimes=args.skip_regimes, regimes=regimes,
                            model_path=model_path, seeds=seeds)
 
