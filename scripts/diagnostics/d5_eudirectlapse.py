@@ -140,12 +140,32 @@ def load_dataset(path: Path = DATA_FILE) -> pd.DataFrame:
     return frame
 
 
-def coded(frame: pd.DataFrame) -> tuple[np.ndarray, np.ndarray, list[str]]:
-    """The benchmark's `load_Xy` encoding: per-column category codes, missing to 0."""
+def fit_codes(frame: pd.DataFrame) -> dict[str, pd.Index]:
+    """Category vocabularies from the training rows, one per non-numeric feature column."""
+    features = frame.drop(columns=[TARGET])
+    return {
+        column: features[column].astype("category").cat.categories
+        for column in features.select_dtypes(include=["object", "category"]).columns
+    }
+
+
+def coded(
+    frame: pd.DataFrame,
+    categories: dict[str, pd.Index] | None = None,
+) -> tuple[np.ndarray, np.ndarray, list[str]]:
+    """The benchmark's `load_Xy` encoding: per-column category codes, missing to 0.
+
+    Categories come from `categories` (fit on the training rows with `fit_codes`) when given;
+    a single-frame call fits its own vocabulary. Unseen categories and missing values map to 0,
+    the benchmark's `fillna` convention. Passing train categories when encoding test rows keeps
+    codes aligned when a level is absent from one half.
+    """
     target = frame[TARGET].to_numpy(dtype=np.int64)
     features = frame.drop(columns=[TARGET])
+    codebook = fit_codes(frame) if categories is None else categories
     for column in features.select_dtypes(include=["object", "category"]).columns:
-        features[column] = features[column].astype("category").cat.codes.replace(-1, np.nan)
+        codes = pd.Categorical(features[column], categories=codebook[column]).codes
+        features[column] = pd.Series(codes, index=features.index).replace(-1, np.nan)
     features = features.fillna(0.0).astype(np.float32)
     return features.to_numpy(dtype=np.float32), target, list(features.columns)
 
@@ -396,8 +416,9 @@ def regime_frame(train: pd.DataFrame, test: pd.DataFrame, regime: str) -> tuple[
             StandardScaler(),
             LogisticRegression(C=LR_C, random_state=0, max_iter=LR_MAX_ITER),
         )
-        X_train, y_train, _ = coded(train)
-        X_test, _, _ = coded(test)
+        codebook = fit_codes(train)
+        X_train, y_train, _ = coded(train, codebook)
+        X_test, _, _ = coded(test, codebook)
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             logistic.fit(X_train, y_train)
@@ -432,8 +453,9 @@ def run_regimes(frame: pd.DataFrame, *, regimes: tuple[str, ...] = REGIMES,
         for seed in seeds:
             train, test = _split(frame, seed)
             train_r, test_r, detail = regime_frame(train, test, regime)
-            X_train, y_train, names = coded(train_r)
-            X_test, y_test, _ = coded(test_r)
+            codebook = fit_codes(train_r)
+            X_train, y_train, names = coded(train_r, codebook)
+            X_test, y_test, _ = coded(test_r, codebook)
             model = _tabpfn(model_path)
             model.fit(X_train, y_train)
             tabpfn_auc = float(roc_auc_score(y_test, model.predict_proba(X_test)[:, 1]))

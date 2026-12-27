@@ -124,6 +124,95 @@ def _toy_frame(n=300, seed=0):
     )
 
 
+def test_coded_test_uses_the_training_category_vocabulary(d5):
+    """A level absent from the test half must not shift its codes."""
+    train = pd.DataFrame(
+        {
+            d5.TARGET: [0, 1, 0],
+            "region": ["a", "b", "c"],
+            "amount": [1.0, 2.0, 3.0],
+        }
+    )
+    test = pd.DataFrame(
+        {
+            d5.TARGET: [1, 0],
+            "region": ["c", "a"],
+            "amount": [4.0, 5.0],
+        }
+    )
+    codebook = d5.fit_codes(train)
+    X_train, y_train, names = d5.coded(train, codebook)
+    X_test, y_test, _ = d5.coded(test, codebook)
+
+    region = names.index("region")
+    # Sorted vocabulary a=0, b=1, c=2; test "c" stays 2 even though "b" is absent from test.
+    assert X_train[:, region].tolist() == [0.0, 1.0, 2.0]
+    assert X_test[:, region].tolist() == [2.0, 0.0]
+    assert y_train.tolist() == [0, 1, 0]
+    assert y_test.tolist() == [1, 0]
+
+
+def test_coded_maps_test_only_and_missing_levels_to_zero(d5):
+    train = pd.DataFrame({d5.TARGET: [0, 1], "region": ["a", "b"]})
+    test = pd.DataFrame({d5.TARGET: [0, 1, 0], "region": ["a", "unseen", None]})
+    codebook = d5.fit_codes(train)
+
+    X_train, _, names = d5.coded(train, codebook)
+    X_test, _, _ = d5.coded(test, codebook)
+
+    region = names.index("region")
+    assert X_train[:, region].tolist() == [0.0, 1.0]
+    assert X_test[:, region].tolist() == [0.0, 0.0, 0.0]
+
+
+def test_engineered_regime_hands_both_halves_one_codebook(d5, monkeypatch):
+    frame = _toy_frame()
+    train, test = frame.iloc[:200], frame.iloc[200:]
+    calls = []
+    original = d5.coded
+
+    def spy(input_frame, categories=None):
+        calls.append(categories)
+        return original(input_frame, categories)
+
+    monkeypatch.setattr(d5, "coded", spy)
+    d5.regime_frame(train, test, "engineered")
+
+    assert len(calls) == 2, calls
+    assert calls[0] is not None
+    assert calls[0] is calls[1]
+
+
+def test_run_regimes_encodes_test_with_the_train_codebook(d5, monkeypatch):
+    frame = _toy_frame()
+    calls = []
+    original = d5.coded
+
+    def spy(input_frame, categories=None):
+        calls.append(categories)
+        return original(input_frame, categories)
+
+    class FakeModel:
+        def fit(self, X, y):
+            return self
+
+        def predict_proba(self, X):
+            return np.column_stack([np.full(len(X), 0.5), np.full(len(X), 0.5)])
+
+    monkeypatch.setattr(d5, "coded", spy)
+    monkeypatch.setattr(d5, "_split", lambda data, seed: (data.iloc[:200], data.iloc[200:]))
+    monkeypatch.setattr(d5, "_tabpfn", lambda model_path=None: FakeModel())
+    monkeypatch.setattr(d5, "_logit", lambda X, y: np.zeros(len(X)))
+    monkeypatch.setattr(d5, "_auc", lambda scores, X, y: 0.5)
+
+    d5.run_regimes(frame, regimes=("benchmark",), seeds=(1, 2))
+
+    assert len(calls) == 4, calls
+    for index in (0, 2):
+        assert calls[index] is not None
+        assert calls[index] is calls[index + 1]
+
+
 def test_benchmark_regime_is_the_identity(d5):
     frame = _toy_frame()
     train, test = frame.iloc[:200], frame.iloc[200:]
