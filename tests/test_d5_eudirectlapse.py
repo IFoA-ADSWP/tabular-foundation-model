@@ -316,15 +316,16 @@ def test_verdict_refutes_coverage_when_most_of_the_gap_survives(d5):
     assert block["feature_coverage"] == "refuted"
 
 
-def test_verdict_supports_coverage_when_tabpfn_overtakes(d5):
+def test_verdict_labels_an_engineered_overtake_as_circular_not_coverage(d5):
     block = d5.verdict(
         {
             "benchmark": _regime_block([0.020, 0.030, 0.010, 0.040, 0.020]),
             "engineered": _regime_block([-0.010, -0.012, -0.008, -0.014, -0.011]),
         }
     )
-    assert block["conclusion"] == "tabpfn needs these features"
-    assert block["feature_coverage"] == "supported"
+    assert block["conclusion"] == "TabPFN overtakes the linear model when given its fitted log-odds"
+    assert "not evidence of feature coverage" in block["feature_coverage"]
+    assert block["feature_coverage"] != "supported"
 
 
 def test_verdict_names_a_small_residual_that_still_excludes_zero(d5):
@@ -357,8 +358,36 @@ def test_skip_regimes_records_no_verdict(d5, monkeypatch):
     monkeypatch.setattr(d5, "additivity_ladder", lambda *a, **k: {"stubbed": True})
     measurements = d5.measure(d5.load_dataset(), skip_regimes=True, regimes=())
     assert measurements["regimes"] is None
+    assert measurements["seeds"] == []
     assert "verdict" not in measurements
     assert measurements["ladder"] == {"stubbed": True}
+
+
+def test_skip_regimes_record_stamps_the_ladder_seed(d5, monkeypatch, tmp_path):
+    captured = {}
+
+    def fake_measure(frame, *, skip_regimes=False, regimes=(), model_path=None, seeds=()):
+        return {
+            "reproduction": {"passed": True, "delta": {"Linear": 0.0}},
+            "premium_collinearity": {"max_abs_correlation": 0.99},
+            "ladder": {"auc_by_k": {"1": {"mean_auc": 0.5}}},
+            "seeds": [],
+            "regimes": None,
+            "tabpfn": None,
+            "not_tested": {},
+        }
+
+    def capture(record, root=None):
+        captured["record"] = record
+        return tmp_path
+
+    monkeypatch.setattr(d5, "measure", fake_measure)
+    monkeypatch.setattr(d5, "write_diagnostic_record", capture)
+
+    d5.main(["--run-id", "skip", "--skip-regimes"])
+
+    assert captured["record"].seed == d5.CV_SEED
+    assert captured["record"].measurements["seeds"] == []
 
 
 def test_record_fields_are_the_contract(d5):
@@ -396,9 +425,15 @@ def test_both_seed_forms_at_once_is_refused(d5):
 
 
 def test_a_malformed_or_inverted_range_is_refused(d5):
-    for bad in ("42", "46-42", "a-b"):
+    for bad in ("", "42", "46-42", "a-b"):
         with pytest.raises(SystemExit):
             d5._regime_seeds(bad, None)
+
+
+@pytest.mark.parametrize("bad", ["", " ", ",", "42,,44", "abc", "42,abc"])
+def test_an_empty_or_malformed_seed_list_is_refused(d5, bad):
+    with pytest.raises(SystemExit):
+        d5._regime_seeds(None, bad)
 
 
 def test_a_repeated_seed_is_refused(d5):
@@ -450,7 +485,41 @@ def test_verdict_says_so_when_the_benchmark_gap_is_not_established(d5):
         "engineered": _regime_block([-0.006, 0.004] * 33),
     })
     assert block["conclusion"] == "no gap is established at this row cap"
+    assert block["benchmark_gap_direction"] == "straddles"
     assert block["benchmark_gap_favours_linear"] is False
+
+
+def test_verdict_distinguishes_a_reversed_benchmark_from_one_covering_zero(d5):
+    block = d5.verdict({
+        "benchmark": _regime_block([-0.020, -0.018, -0.022, -0.019, -0.021]),
+        "engineered": _regime_block([-0.010, -0.012, -0.008, -0.014, -0.011]),
+    })
+    assert block["conclusion"] == "the benchmark gap reversed at this row cap"
+    assert block["benchmark_gap_direction"] == "tabpfn"
+    assert block["benchmark_gap_favours_linear"] is False
+    assert block["gap_closed_fraction"] is None
+    assert "covers zero" not in block["reason"]
+    assert "below zero" in block["reason"]
+
+
+def test_verdict_does_not_claim_zero_covering_for_a_single_seed(d5):
+    block = d5.verdict({
+        "benchmark": _regime_block([0.02]),
+        "engineered": _regime_block([0.0, 0.01, -0.01]),
+    })
+    assert block["conclusion"] == "no gap is established at this row cap"
+    assert block["benchmark_gap_direction"] == "unknown"
+    assert "fewer than two seeds" in block["reason"]
+    assert "covers zero" not in block["reason"]
+
+
+def test_the_t_interval_uses_the_actual_degrees_of_freedom(d5):
+    values = np.array([0.0, 1.0, 1.0, 2.0, 2.0, 2.0, 3.0, 3.0, 3.0, 4.0, 4.0, 5.0])
+    mean, low, high = d5._mean_and_interval(values)
+    se = float(values.std(ddof=1) / np.sqrt(len(values)))
+    # Two-sided 95% t critical for df = 11 (not the normal 1.96 fallback).
+    assert high - mean == pytest.approx(2.200985160082949 * se, rel=1e-5)
+    assert mean - low == pytest.approx(high - mean, rel=1e-12)
 
 
 def test_verdict_reports_a_reversal_as_parity_not_a_win(d5):
