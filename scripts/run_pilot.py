@@ -1472,6 +1472,9 @@ def _parse_seeds(raw: str) -> list[int]:
         raise InvocationError(f"--seeds must be integers, got {raw!r}") from None
     if not seeds:
         raise InvocationError("--seeds must name at least one seed")
+    duplicates = sorted({seed for seed in seeds if seeds.count(seed) > 1})
+    if duplicates:
+        raise InvocationError(f"--seeds lists seed(s) {duplicates} more than once")
     return seeds
 
 
@@ -1780,9 +1783,10 @@ def main():
         "epochs": config["epochs"],
         "legacy_config_keys_ignored": list(LEGACY_UNUSED_KEYS),
         "seeds": seeds,
-        # The document a multi-seed design was fixed against (#450). null is an absence, not a
-        # pass: a single-seed experiment declares no seed count, and a multi-seed one cannot parse
-        # without this, so a record that carries null here was not a replication.
+        # The document a multi-seed declared design was fixed against (#450). null means this
+        # launch named no declared experiment — an ad-hoc multi-seed run carries no declared
+        # pre-registration, and a single-seed declaration declares no seed count; a declared
+        # multi-seed experiment cannot parse without one (#826).
         "preregistration": (DECLARED_EXPERIMENT or {}).get("preregistration"),
         "folds": folds,
         "rung": rung_name,

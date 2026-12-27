@@ -788,6 +788,13 @@ fi
 # non-zero, the trap destroys the instance, and the payload never ships.
 if [ -n "$SEEDS" ]; then
     SEED_COUNT="$(printf '%s' "$SEEDS" | awk -F, '{print NF}')"
+elif [ -n "$EXPERIMENT" ]; then
+    # Omitting --seeds against a declared experiment runs its whole declared range (#450), so
+    # count the declaration, not one seed (#826). A refusal here still costs nothing.
+    SEED_COUNT="$(python3 "$REPO_DIR/scripts/gpu_helpers/declared_seeds.py" "$EXPERIMENT")" || {
+        echo "FATAL: cannot resolve the seed count of declared experiment '$EXPERIMENT'." >&2
+        exit 2
+    }
 else
     SEED_COUNT=1
 fi
