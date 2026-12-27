@@ -68,7 +68,9 @@ run_check() {
 # A missing tool exits 3 from check.sh rather than skipping. Surfaced, not swallowed: a check that
 # quietly did not run reads exactly like a check that passed.
 run_check ruff ./scripts/check.sh ruff
-run_check evidence ./scripts/check.sh evidence
+# Judge only staged evidence in the hook; unrelated dirty files under outputs/ or results/
+# in the author's working tree are not what this commit is about.
+run_check evidence env EVIDENCE_PENDING=staged ./scripts/check.sh evidence
 run_check citation ./scripts/check.sh citation
 
 if [ ${#failed[@]} -eq 0 ]; then
