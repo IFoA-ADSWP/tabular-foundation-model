@@ -232,6 +232,10 @@ dropped nothing. Every `bemtl97_amount` number in §4, §12.1, §14.8 and §16 i
    evidence base is 8 tasks.
 6. **Severity regressions may need transforms** (log/Tweedie-family modeling); default
    TabPFN made no such assumption, while GBDTs and GLMs benefited from harness-level setup.
+7. **The nine-Method baseline set understates the linear floor** (added 2026-12-27, inventory
+   #626): categoricals enter as integer codes (§17.5) and exposure is taken raw (§19.4, §19.6),
+   so the "GLM family" is not the strongest classical specification. An exposure-aware GLM is
+   the documented exception on `norauto` (§19.4); read the adoption rule with that qualification.
 
 ## 8. Recommendation (engineering-facing)
 
@@ -954,6 +958,11 @@ still goes to Linear (wins all 5 folds). Combined leaderboard (2×5-fold lapse +
 2-fold premium): TabPFN elo 1099.0 > GBM 983.5 > LR 917.6 — TabPFN's lead is
 carried by the premium RMSE task (19.07 vs 26.34 vs 81.84) plus Spanish lapse.
 
+> **Superseded for `eudirectlapse` (2026-12-27, inventory #626, claim 1.1):** the v3
+> `eudirectlapse` loss in this table (TabArena harness) did not reproduce in the frontier harness —
+> see §17.3. Do not cite the `eudirectlapse` row as a current result. The Spanish lapse row is
+> unaffected.
+
 **Spanish severity frontier** (`data/raw/spanish_motor_severity.csv`: last
 policy-year per ID, 53,502 rows × 20 features, target log1p(Cost_claims_year) in
 place — bemtl97_amount precedent; N_claims_year excluded as a sibling target:
@@ -1126,6 +1135,11 @@ regularized/unregularized linear models are effectively identical on every datas
 
 ### 14.11.3 Regime verdicts per dataset
 
+> **Version note (2026-12-27, inventory #626):** these are v3 verdicts. On v3.5, §18 replaces the
+> `ausprivauto0405` calibration result (the linear-family exception no longer holds), §19 replaces
+> `norauto` (the LightGBM loss reverses; an exposure-aware GLM edges both versions, §19.4), and §20
+> replaces `bemtl97` (the LightGBM loss reverses, no exposure caveat). Cite §18–§20 for current claims.
+
 Rule (regime_characterization.md §1, applied to the canonical protocol): GLM gap
 ≥ ~2.5% log loss (best-GLM-vs-best-score, the regime-doc definition) **or** Δ AUC vs
 best GLM ≥ ~0.05 ⇒ thin-signal/TabPFN-win; gap ≤ ~2% ⇒ GLM-captured. Note the AUC leg
@@ -1177,6 +1191,9 @@ already strongest.
   vs the GLM family — it also clears the GBDTs on the three fresh datasets (bemtl16
   0.9560 vs lgbm 0.9552; norauto 0.7016 vs lgbm 0.6971; ausprivauto0405 0.6622 vs lgbm
   0.6425) and on bemtl97 (0.6224 vs lgbm 0.6169).
+  *(Scope note, 2026-12-27, §19.4: "all 9 methods" is the harness set; on `norauto` an
+  exposure-aware GLM outside it edges TabPFN on AUC — do not carry this bullet as "over GLMs"
+  unqualified.)*
 - **ausprivauto0405's DOMINATED verdict is retracted** (§14.11.3): calibration tie
   (+0.0008, ~1.5 SE) + suite-best AUC. The log-loss-only picture over-stated the
   defeat: "GLM beats 10M-param TabPFN outright" (§14.7) is now "indistinguishable on
@@ -1203,6 +1220,10 @@ already strongest.
   the calibration claim gains two small paired-significant exceptions
   (ausprivauto0405 log loss and Brier vs the linear family, bemtl97 Brier vs lgbm —
   ~1e-4 margins, ranking metrics untouched).
+  *(Update 2026-12-27, inventory #626: "at worst a tie" covers only the nine harness Methods at
+  default settings. Against tuned baselines it has two small paired-significant exceptions (§14.13);
+  on `ausprivauto0405` it is overturned on v3.5 (§18.3). State it as "never worse among the nine
+  harness Methods; two documented exceptions, and overturned on `ausprivauto0405`".)*
 
 ### 14.11.5 Files & reproducibility
 
@@ -1327,6 +1348,12 @@ Artifacts: `frontier_pr_auc_results.csv`,
 `frontier_pr_auc_summary.csv`, `analyze_pr_auc.py`, 6 extended canonical CSVs + 6
 seed-run CSVs/plots.
 
+> **Scope note (2026-12-27, inventory #626):** the AUC/PR-AUC "#1 on all 6" is among the nine
+> harness Methods; on `norauto` an exposure-aware GLM edges TabPFN on AUC (§19.4). The lift count is
+> updated by the clean `bemtl16` re-run (§21.4): the leaked row is replaced by lift rank 1/9 there,
+> so the count is **5/6 rank 1** derived from §14.12.3's five remaining rows plus §21.4 (the old 4/6
+> counted the leaked `bemtl16` row).
+
 ## 14.13 Finality test — tuned/feature-engineered classical baselines on the canonical folds (2026-08-07)
 
 The last standing baseline threat to the default-config verdict — §7.1's "as could
@@ -1384,6 +1411,11 @@ p=0.077). The §14.12 lift10 caveat is unchanged: lgbm still beats TabPFN on bem
 *(bemtl16 superseded: computed with a target leak; on clean data TabPFN leads lgbm on
 lift, §21.)*
 
+> **Version and scope note (2026-12-27, inventory #626):** this is the v3 table; on v3.5 the
+> `ausprivauto0405` calibration result is replaced by §18 (the linear-family exception does not hold)
+> and the `norauto`/`bemtl97` LightGBM losses reverse (§19, §20). For the `norauto` AUC lead, an
+> exposure-aware GLM outside the 14 tested models edges TabPFN (§19.4) — scope it to the harness set.
+
 ### 14.13.3 Calibration — two small documented exceptions
 
 - **log_loss (new):** on ausprivauto0405 the entire linear family beats TabPFN:
@@ -1398,6 +1430,10 @@ lift, §21.)*
 - Both exceptions are calibration-axis only (majority-class bulk, per the §14.11.4
   imbalance-artifact reading) — the ranking metrics are untouched on the same
   datasets.
+
+> **Superseded on v3.5 (2026-12-27, inventory #626):** these are v3 exceptions. On v3.5 the
+> `ausprivauto0405` calibration exception does not hold (§18.3); the `norauto` and `bemtl97`
+> LightGBM log-loss/Brier losses reverse (§19.2–§19.3, §20.3). Cite §18–§20 for current results.
 
 ### 14.13.4 Tuning-effectiveness honesty note + TabFM closure
 
@@ -1425,6 +1461,10 @@ documented exceptions — ausprivauto0405 log loss and Brier vs the linear famil
 on the calibration axis. Artifacts: `frontier_tuned_baseline_summary.csv`,
 `frontier_tuned_baseline_results.csv`, `run_tuned_baselines.py`, `run_tabfm.py`
 (written, never executed), `analyze_tuned_baselines.py`.
+
+> **Update (2026-12-27, inventory #626):** "never worse" is scoped to the nine harness Methods;
+> the two exceptions above are documented, and the `ausprivauto0405` one is overturned on v3.5
+> (§18.3). `bemtl97`'s exception also reverses on v3.5 (§20.3).
 
 ## 14.14 Count/frequency targets reframed as classification — issue #67 (2026-08-07)
 
@@ -2298,6 +2338,8 @@ forces fresh fits for every method, so none of the numbers here come from the sw
 Today's fresh v3 also reproduces the sweep-reused value (0.342789 vs 0.342787), so for v3
 the reuse was harmless. The sweep's 1k and 5k cells are not re-run on v3.5 here; the
 "8/9 size-sweep cells won" claim (§13.2) is still a v3 statement.
+*(2026-12-27 update, §23.2–§23.4: the size sweep was re-run on v3.5 — 9/9 cells won — and §23.4
+closed the cross-version reuse path; the sentence above is historical.)*
 
 - 163,212 rows, 10 features: `coverage` (3 levels), `sex`, `fuel`, `use` (categorical);
   `expo` (exposure), `ageph`, `bm`, `power`, `agec`, `fleet` (numeric); 11.2% positive.
@@ -2357,6 +2399,7 @@ Today's v3 against the committed August v3 on the seed-42 folds: log loss 0.3427
   rises from v3 to v3.5 on every seed (p = 0.004–0.04).
 - **Size sweep not refreshed** (§20.1): the frontier numbers here are fresh fits, but the
   1k/5k cells behind the "8/9 cells won" claim are still v3.
+  *(2026-12-27 update, §23.2–§23.4: refreshed on v3.5 — 9/9 cells won; the reuse path is closed.)*
 
 ### 20.7 Cost
 

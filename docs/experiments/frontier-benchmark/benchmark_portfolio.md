@@ -25,9 +25,9 @@ This portfolio is the project's "custom benchmarking to assess insurance perform
 
 1. **Smoke test:** TabPFN ranks #1 (ELO 2190) → harness works, proceed.
 2. **Default-config baseline:** TabPFN mostly loses (2 wins, 1 tie, 5 losses), 5–50× slower train; `bemtl97` label leak discovered and excluded (§6).
-3. **Lapse benchmark:** TabPFN wins premium regression (RMSE 19.07 vs 81.8); wins Spanish lapse (AUC 0.752 vs LGBM 0.745 vs Linear 0.684); Linear wins `eudirectlapse` classification (0.628). Settled by 5-fold re-run (§14.10): TabPFN 0.7553 vs LGBM 0.7500 on Spanish (wins 5/5 folds); Linear still wins eudirectlapse (0.6260).
+3. **Lapse benchmark:** TabPFN wins premium regression (RMSE 19.07 vs 81.8); wins Spanish lapse (AUC 0.752 vs LGBM 0.745 vs Linear 0.684). Settled by 5-fold re-run (§14.10): TabPFN 0.7553 vs LGBM 0.7500 on Spanish (wins 5/5 folds). The published `eudirectlapse` loss (0.6260) came from the TabArena harness and **did not reproduce** (§17.3): in the frontier harness v3 wins on ranking and ties on calibration against a fairly encoded one-hot LR (0.6271), and v3.5 wins all five metrics (§17). Do not cite `eudirectlapse` as a loss or as evidence about additive structure.
 4. **Imbalance study:** hypothesis rejected — no 1−AUC gain; `balance_probabilities` hurts calibration (log loss 0.4716 vs 0.2008 on `coil2000`).
-5. **Size sweep — small-data regime:** **THE pivot finding** — TabPFN wins 8/9 cells at 1K–5K rows; loses at full size → data efficiency is a secondary strength, not the identity (§13, §14.11).
+5. **Size sweep — small-data regime:** **THE pivot finding** — TabPFN wins 8/9 cells at 1K–5K rows on v3 (9/9 on v3.5, §23); loses at full size on v3 → data efficiency is a secondary strength, not the identity (§13, §14.11).
 6. **Parsimony frontier:** quantified verdict — TabPFN on frontier 7/12 datasets at 10M fixed params; off-frontier at scale 5× (`ausprivauto0405`, `bemtl97_amount`, `freMTPL2freq`, `spanish_motor_freq`, `spanish_motor_severity`); 21-param GLMs within noise of it (§14.2–14.11). The count-target story now has a classification leg (issue #67, §14.14): the Spanish motor freq target reframed as binary claim/no-claim or ordinal 0/1/2+ moves TabPFN to AUC rank #1, paired-significant at both seeds — the count model itself stays GBDT/GLM territory.
 
 ## 4. Naming canon

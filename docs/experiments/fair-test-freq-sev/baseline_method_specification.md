@@ -72,9 +72,9 @@ Gamma-log severity arm and the Tweedie-on-raw CatBoost arm. Both are native-scal
 be scored on the registered metric for the reason in §3.3.
 
 Also fit an **intercept-only reference** per target (`DummyRegressor` / a one-column GLM). It costs
-nothing, and §14.15 of the master report is the cautionary tale: an apparent metric flip on Spanish
-severity turned out to be *worse than predicting €0 for every policy*, and only a trivial baseline
-exposed it.
+nothing, and §22.4 of the master report (clean `bemtl97_amount`, after the target-leak fix) is the
+cautionary tale: the leaky §14.8/§14.15 readings were superseded by §22.6, and only a trivial
+baseline and clean data exposed how little the models beat the mean.
 
 ## 3. Why each choice
 
@@ -158,8 +158,10 @@ model, and putting it in the same table invites a ranking it cannot support. §7
 leaves unanswered.
 
 What must **not** happen: fitting Poisson to `log(amount)`. That is a count likelihood on a
-continuous log target, and §14.8 of the master report already records it as catastrophic
-("zero-inflation trap… poissonglm catastrophic on log1p amount").
+continuous log target, and §14.8 of the master report records it as catastrophic
+("zero-inflation trap… poissonglm catastrophic on log1p amount") — a reading that included the
+`nclaims` target leak; §22.4/§22.6 supersede it (clean `bemtl97_amount`: no model beats the mean
+except by 1.4–2.6% RMSE, §22). Cite §22.4, not §14.8, as the cautionary tale.
 
 ### 3.4 Categorical handling
 
@@ -330,8 +332,9 @@ and the TabPFN arms see `log(Exposure)` as a feature. See §6.
   model the registered metric scores. A Gamma-log model fitted on amounts might rank differently on
   its own deviance, and nothing here would show it.
 - **It says nothing about calibration, Gini/lift, pure premium, or the frequency × severity
-  product.** Two registered metrics, one per target. §14.15 is the standing warning that a
-  different metric can move a rank without moving the truth.
+  product.** Two registered metrics, one per target. §14.15 is the v3 warning that a different
+  metric can move a rank without moving the truth; where its `bemtl97_amount` rows are concerned,
+  §22.6 supersedes them (target-leak fix), so cite §22 there too.
 - **It cannot resolve the exposure specification question** — that needs the robustness arm, and
   even then only on these two portfolios.
 - **All four targets, but the verdicts stay per target.** The French severity conclusion rests on
