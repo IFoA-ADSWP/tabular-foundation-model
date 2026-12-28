@@ -164,6 +164,9 @@ JSON
       # The runner reads the LOG, not `execute`: `vastai execute` only runs
       # ls/rm/du, so it can neither launch a script nor read a file.
       # The launch's checkout vanishing mid-run was real on 2026-11-21 (#701).
+      log_reads=$(cat "$MOCK_STATE_DIR/log_reads" 2>/dev/null || echo 0)
+      log_reads=$(( log_reads + 1 ))
+      printf '%s\n' "$log_reads" > "$MOCK_STATE_DIR/log_reads"
       if [ -n "${MOCK_DELETE_ON_LOG:-}" ]; then
           rm -f "$MOCK_DELETE_ON_LOG" 2>/dev/null || true
       fi
@@ -218,7 +221,19 @@ JSON
       if [ "${MOCK_MARKERS_AFTER_REBOOT:-0}" = "1" ]; then
           [ "$reboots" -ge 1 ] && marker_mode=1
       fi
-      if [ "$marker_mode" = "1" ]; then
+      marker_count=0
+      for marker_tree in "$TREE"/*/; do
+          [ -d "$marker_tree" ] || continue
+          marker_count=$(( marker_count + 1 ))
+      done
+      show_markers=1
+      if [ "$marker_mode" != "1" ] || [ "${MOCK_SCROLLED_HEAD:-0}" = "1" ]; then
+          show_markers=0
+      fi
+      if [ "${MOCK_JOIN_MARKERS_SCROLL:-0}" = "1" ] && [ "$log_reads" -gt 1 ]; then
+          show_markers=0
+      fi
+      if [ "$show_markers" = "1" ]; then
           # A boot marker advances on REBOOT only: frozen across reads within a boot so an idle
           # box looks idle to the content-cksum probe, and newer after a restart so the driver
           # can tell this boot's PARTIAL from a previous boot's in the accumulated log.
@@ -228,15 +243,21 @@ JSON
               printf '%s\n' "$base" > "$MOCK_STATE_DIR/check_base"
           fi
           echo "########## REEMIT CHECK $(( base + reboots )) ${MOCK_RUN_STAMP:-mock} ##########"
-          marker_count=0
           for marker_tree in "$TREE"/*/; do
               [ -d "$marker_tree" ] || continue
-              marker_count=$(( marker_count + 1 ))
               echo "########## EMIT $(basename "$marker_tree") ($(basename "$marker_tree")) ##########"
           done
           if [ "${MOCK_FITTING:-0}" != "1" ]; then
               echo "########## REEMIT: $marker_count sealed capture(s) for launch ${MOCK_RUN_STAMP:-mock} -- no fit ##########"
           fi
+      fi
+      padding_lines="${MOCK_LOG_PADDING_LINES:-0}"
+      if [ "$padding_lines" -gt 0 ]; then
+          pad_i=1
+          while [ "$pad_i" -le "$padding_lines" ]; do
+              printf 'padding-%05d %0185s\n' "$pad_i" ""
+              pad_i=$(( pad_i + 1 ))
+          done
       fi
       # A PARTIAL line from BEFORE the reboot: the accumulated log keeps it, and treating it as
       # this boot's answer would destroy a box that is re-emitting correctly.
@@ -263,6 +284,10 @@ JSON
           # once so an idle box's window is byte-identical across polls (the gzip header carries
           # the current second, which would otherwise look like an advancing transfer).
           EMIT_CACHE="$MOCK_STATE_DIR/emission_${reboots}.log"
+          emit_reemit_sealed=""
+          if [ "$marker_mode" = "1" ] && [ "${MOCK_NO_HEARTBEATS:-0}" != "1" ]; then
+              emit_reemit_sealed="$marker_count"
+          fi
           if [ ! -s "$EMIT_CACHE" ]; then
               {
                   if [ "${MOCK_PER_TARGET:-0}" = "1" ]; then
@@ -272,12 +297,16 @@ JSON
                       for target_tree in "$TREE"/*/; do
                           [ -d "$target_tree" ] || continue
                           PAYLOAD_ID="$(basename "$target_tree")" \
+                              TFM_REEMIT_SEALED="$emit_reemit_sealed" \
+                              TFM_REEMIT_STAMP="${MOCK_RUN_STAMP:-mock}" \
                               TFM_CHUNK_LINES="${TFM_CHUNK_LINES:-1500}" \
                               TFM_CHUNK_PAUSE="${TFM_CHUNK_PAUSE:-20}" \
                               bash "$EMITTER" "$target_tree"
                       done
                   else
-                      bash "$EMITTER" "$TREE"
+                      TFM_REEMIT_SEALED="$emit_reemit_sealed" \
+                          TFM_REEMIT_STAMP="${MOCK_RUN_STAMP:-mock}" \
+                          bash "$EMITTER" "$TREE"
                   fi
               } > "$EMIT_CACHE"
           fi

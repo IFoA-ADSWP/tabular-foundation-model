@@ -28,11 +28,22 @@ each boot's emission so an idle mock box has a stable tail; `MOCK_MID_EMIT=1` mo
 one. The boot-marker model is what keeps the content probe from treating readonly marker stamps or
 gzip headers as an advancing emission.
 
+**Keeping the marker in the tail (#703 review fix).** The original `REEMIT: N sealed` line and
+`EMIT` marker are printed once at the head, so on a real ~150k-line pass they scroll out of the
+8,000-line tail after a few chunks. `reemit_on_box.sh` now passes `TFM_REEMIT_SEALED` and
+`TFM_REEMIT_STAMP` to `emit_artifacts.sh`, which re-prints the `REEMIT`/`EMIT` markers plus the
+`__ARTIFACTS_INFO__` declaration before every chunk. A restarted driver therefore sees them in the
+tail throughout the pass, and `EXPECTED` stays set from the pre-flight join even if they later
+scroll away. A pre-heartbeat box whose original header already scrolled out cannot be joined
+because the log API only serves a tail, so it still reboots as before.
+
 ## Verification
 
-- `.venv/bin/pytest tests/test_reemit_captures.py -q` — 19 passed.
+- `.venv/bin/pytest tests/test_reemit_captures.py -q` — 23 passed.
 - New tests cover a mid-emit box (asserts no `reboot instance` call), an idle box with a visible
-  marker (still reboots), and the no-marker path asserting a reboot.
+  marker (still reboots), the no-marker path asserting a reboot, markers scrolling out after the
+  pre-flight, a >64 KB log block, repeated heartbeat markers with the original head gone, and the
+  box-side repeated markers/info per chunk.
 - `.venv/bin/pytest tests/ -q --ignore=tests/test_check_script.py` — 1073 passed, 4 skipped.
 - `./scripts/check.sh` ruff, shellcheck, evidence, doclinks, docstatus, citation and verdict pass.
 - Full `./scripts/check.sh` in a bootstrapped worktree hits the pre-existing

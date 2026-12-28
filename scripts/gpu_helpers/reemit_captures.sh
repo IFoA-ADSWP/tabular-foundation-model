@@ -25,6 +25,11 @@
 # (two probes with different content), the driver merges and verifies without rebooting. An idle
 # box, or one whose tail lacks the marker, still reboots exactly as before.
 #
+# The box side repeats the REEMIT/EMIT markers and the INFO declaration before every chunk
+# (`emit_artifacts.sh` when `TFM_REEMIT_SEALED` is set by `reemit_on_box.sh`), so a deep pass
+# keeps them in an 8,000-line tail. A box running the pre-heartbeat code whose original header
+# has already scrolled away cannot be joined: the log API only returns a tail, so it reboots.
+#
 # A LIMIT WORTH KNOWING. Only a box whose ONSTART already contains section 2b can be recovered.
 # The onstart payload is frozen into the instance at create, so the box that motivated this ticket
 # cannot use it; a reboot of such a box starts a full paid launch, which this script detects and
@@ -46,13 +51,15 @@ POLL_MINUTES=""
 POLL_TAIL="${POLL_TAIL:-8000}"
 # A knob so a mock-driven test does not pay ten seconds per poll; real runs use the launcher's 10 s.
 POLL_SECONDS="${REEMIT_POLL_SECONDS:-10}"
-PROBE_SECONDS="${REEMIT_PROBE_SECONDS:-$POLL_SECONDS}"
+CHUNK_PAUSE="${TFM_CHUNK_PAUSE:-20}"
+# Read two windows far enough apart that a normal chunk pause cannot look like an idle box.
+PROBE_SECONDS="${REEMIT_PROBE_SECONDS:-$(( POLL_SECONDS + CHUNK_PAUSE ))}"
 KEEP=0
 KEEP_FITTING=0
 ASSUME_YES=0
 
 usage() {
-    sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'
+    awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"
 }
 
 while [ $# -gt 0 ]; do
@@ -258,7 +265,9 @@ joinable_sealed() {
     block="$(latest_boot_text "$1")"
     sealed="$(printf '%s\n' "$block" | sed -n 's/^########## REEMIT: \([0-9][0-9]*\) sealed.*/\1/p' | tail -1)"
     [ -n "$sealed" ] || return 1
-    printf '%s\n' "$block" | grep -aqE '^########## EMIT |^__ARTIFACTS_INFO__' || return 1
+    # Drain all input: `grep -q` exits on the first match and gives printf SIGPIPE on a
+    # multi-megabyte block, which pipefail turns into a failed join.
+    printf '%s\n' "$block" | grep -aE '^########## EMIT |^__ARTIFACTS_INFO__' >/dev/null || return 1
     printf '%s\n' "$sealed"
 }
 PRE_CHECK="$(box_check_ts "$PRE")"
@@ -266,6 +275,7 @@ PRE_CHECK="$(box_check_ts "$PRE")"
 # ---- 1b. Is an emission for this payload already on the wire? ----
 JOINED=0
 JOIN_SEALED=""
+EXPECTED=0
 if JOIN_SEALED="$(joinable_sealed "$PRE")" && [ -n "$JOIN_SEALED" ]; then
     PROBE1="$TMP_DIR/join-probe1.log"
     PROBE2="$TMP_DIR/join-probe2.log"
@@ -305,7 +315,6 @@ mkdir -p "$RESTORE"
 VERIFIED=0
 RESTORED=""
 EMPTY_STREAK=0
-EXPECTED=0
 DEADLINE=$(( T_START + POLL_MINUTES * 60 ))
 while [ "$(date -u +%s)" -lt "$DEADLINE" ]; do
     sleep "$POLL_SECONDS"
