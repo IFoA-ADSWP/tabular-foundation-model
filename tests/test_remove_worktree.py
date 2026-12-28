@@ -142,30 +142,60 @@ def test_removes_a_tree_carrying_ignored_macos_metadata(repo):
     assert not branch_exists(root, branch)
 
 
-def test_falls_back_when_git_worktree_remove_leaves_the_directory(repo, tmp_path):
-    root, remote = repo
-    branch = "docs/race"
-    path = add_pushed_worktree(root, remote, branch)
+def _git_wrapper(tmp_path: Path, body: str) -> str:
     real_git = shutil.which("git")
     assert real_git
     bin_dir = tmp_path / "bin"
-    bin_dir.mkdir()
+    bin_dir.mkdir(exist_ok=True)
     wrapper = bin_dir / "git"
     wrapper.write_text(
         "#!/bin/sh\n"
         'if [ "$1" = "worktree" ] && [ "$2" = "remove" ]; then\n'
-        "  exit 1\n"
+        f"{body}\n"
         "fi\n"
         f'exec "{real_git}" "$@"\n',
         encoding="utf-8",
     )
     wrapper.chmod(0o755)
+    return f"{bin_dir}:{os.environ['PATH']}"
 
-    result = run_script(root, branch, path=f"{bin_dir}:{os.environ['PATH']}")
+
+def test_falls_back_when_git_deregisters_then_leaves_the_directory(repo, tmp_path):
+    root, remote = repo
+    branch = "docs/race"
+    path = add_pushed_worktree(root, remote, branch)
+    real_git = shutil.which("git")
+    assert real_git
+    wrapper = _git_wrapper(
+        tmp_path,
+        f'  last=""\n'
+        f'  for arg in "$@"; do last="$arg"; done\n'
+        f'  "{real_git}" worktree remove "$last"\n'
+        f'  mkdir -p "$last"\n'
+        f'  printf metadata > "$last/.DS_Store"\n'
+        f"  exit 1",
+    )
+
+    result = run_script(root, branch, path=wrapper)
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert not path.exists()
     assert not branch_exists(root, branch)
+
+
+def test_refuses_when_git_worktree_remove_fails_but_the_tree_is_still_registered(repo, tmp_path):
+    root, remote = repo
+    branch = "docs/race-fail"
+    path = add_pushed_worktree(root, remote, branch)
+    wrapper = _git_wrapper(tmp_path, "  exit 1")
+
+    result = run_script(root, branch, path=wrapper)
+
+    assert result.returncode != 0
+    assert "could not remove the registered worktree" in result.stderr
+    assert path.exists()
+    assert branch_exists(root, branch)
+    assert str(path) in git(root, "worktree", "list", "--porcelain").stdout
 
 
 def test_removes_a_locally_merged_branch_ancestor_when_named_explicitly(repo):

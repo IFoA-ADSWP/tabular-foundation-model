@@ -37,10 +37,12 @@ completion criterion, not a memory exercise.
 
 The first merged cleanup still hit a race on its own worktree: macOS Finder recreated `.DS_Store`
 while `git worktree remove` was deleting the tree, so the final rmdir failed after git had
-deregistered it and left the directory behind. `remove_one` now tries
-`git worktree remove --force`, then on failure removes the already-validated directory with up to
-five `rm -rf` attempts and `git worktree prune`, before deleting the branch. The fallback is pinned
-by `test_falls_back_when_git_worktree_remove_leaves_the_directory`.
+deregistered it and left the directory behind. `remove_one` now runs plain `git worktree remove`
+(no `--force`); on failure it falls back only if git has already deregistered the worktree, then
+removes the residual directory with up to five `rm -rf` attempts and `git worktree prune` before
+deleting the branch. A still-registered failure refuses. Both paths are pinned by
+`test_falls_back_when_git_deregisters_then_leaves_the_directory` and
+`test_refuses_when_git_worktree_remove_fails_but_the_tree_is_still_registered`.
 
 ## Verification
 

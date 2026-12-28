@@ -107,6 +107,14 @@ is_dirty() {
   [ -n "$(git -C "$path" status --porcelain --untracked-files=normal 2>/dev/null || echo dirty)" ]
 }
 
+is_registered_worktree() {
+  local target="$1" path _branch _locked
+  while IFS=$'\t' read -r path _branch _locked; do
+    [ "$path" = "$target" ] && return 0
+  done < <(worktree_records)
+  return 1
+}
+
 gh_pr_merged_heads() {
   local branch="$1" origin_url slug
   command -v gh >/dev/null 2>&1 || return 0
@@ -199,10 +207,14 @@ remove_one() {
   local attempt=0
   # Only ignored files can remain after the dirty check; clear them so git can remove the tree.
   git -C "$path" clean -fdX >/dev/null 2>&1 || true
-  if ! git worktree remove --force "$path" 2>/dev/null; then
+  if ! git worktree remove "$path" 2>/dev/null; then
+    if is_registered_worktree "$path"; then
+      echo "remove_worktree: git could not remove the registered worktree: $path" >&2
+      return 1
+    fi
     # On macOS, Finder can recreate .DS_Store while git is deleting the tree, making the final
     # rmdir fail after git has already deregistered the worktree. The tree passed the dirty and
-    # branch checks above, so finish the directory removal and prune the registration.
+    # branch checks above, so finish the residual directory removal.
     while [ -e "$path" ] && [ "$attempt" -lt 5 ]; do
       rm -rf -- "$path" 2>/dev/null || true
       attempt=$((attempt + 1))
@@ -210,7 +222,7 @@ remove_one() {
       sleep 0.2
     done
     if [ -e "$path" ]; then
-      echo "remove_worktree: could not remove directory: $path" >&2
+      echo "remove_worktree: could not remove residual directory: $path" >&2
       return 1
     fi
     git worktree prune
