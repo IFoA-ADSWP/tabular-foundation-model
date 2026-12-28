@@ -196,9 +196,25 @@ check_branch_removable() {
 remove_one() {
   local path="$1"
   local branch="$2"
+  local attempt=0
   # Only ignored files can remain after the dirty check; clear them so git can remove the tree.
-  git -C "$path" clean -fdX >/dev/null
-  git worktree remove "$path"
+  git -C "$path" clean -fdX >/dev/null 2>&1 || true
+  if ! git worktree remove --force "$path" 2>/dev/null; then
+    # On macOS, Finder can recreate .DS_Store while git is deleting the tree, making the final
+    # rmdir fail after git has already deregistered the worktree. The tree passed the dirty and
+    # branch checks above, so finish the directory removal and prune the registration.
+    while [ -e "$path" ] && [ "$attempt" -lt 5 ]; do
+      rm -rf -- "$path" 2>/dev/null || true
+      attempt=$((attempt + 1))
+      [ -e "$path" ] || break
+      sleep 0.2
+    done
+    if [ -e "$path" ]; then
+      echo "remove_worktree: could not remove directory: $path" >&2
+      return 1
+    fi
+    git worktree prune
+  fi
   git branch -D "$branch" >/dev/null
   echo "removed worktree: $path (branch $branch)"
 }

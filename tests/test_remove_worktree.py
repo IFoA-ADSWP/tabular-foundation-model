@@ -8,6 +8,7 @@ and `--stale` selection — without depending on the checkout this suite runs in
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -135,6 +136,32 @@ def test_removes_a_tree_carrying_ignored_macos_metadata(repo):
     (path / "tests" / ".DS_Store").write_text("nested metadata\n", encoding="utf-8")
 
     result = run_script(root, branch)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert not path.exists()
+    assert not branch_exists(root, branch)
+
+
+def test_falls_back_when_git_worktree_remove_leaves_the_directory(repo, tmp_path):
+    root, remote = repo
+    branch = "docs/race"
+    path = add_pushed_worktree(root, remote, branch)
+    real_git = shutil.which("git")
+    assert real_git
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    wrapper = bin_dir / "git"
+    wrapper.write_text(
+        "#!/bin/sh\n"
+        'if [ "$1" = "worktree" ] && [ "$2" = "remove" ]; then\n'
+        "  exit 1\n"
+        "fi\n"
+        f'exec "{real_git}" "$@"\n',
+        encoding="utf-8",
+    )
+    wrapper.chmod(0o755)
+
+    result = run_script(root, branch, path=f"{bin_dir}:{os.environ['PATH']}")
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert not path.exists()

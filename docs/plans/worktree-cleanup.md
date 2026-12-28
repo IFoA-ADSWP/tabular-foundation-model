@@ -33,6 +33,15 @@ A `du -sh` measurement on 2026-12-27 put each session checkout at ~856 MB (`resu
 `scripts/` ~214 MB, `data/` ~92 MB; a local `.venv` adds more), accumulating silently. Cleanup is a
 completion criterion, not a memory exercise.
 
+## Amendment — macOS metadata recreation (2026-12-28)
+
+The first merged cleanup still hit a race on its own worktree: macOS Finder recreated `.DS_Store`
+while `git worktree remove` was deleting the tree, so the final rmdir failed after git had
+deregistered it and left the directory behind. `remove_one` now tries
+`git worktree remove --force`, then on failure removes the already-validated directory with up to
+five `rm -rf` attempts and `git worktree prune`, before deleting the branch. The fallback is pinned
+by `test_falls_back_when_git_worktree_remove_leaves_the_directory`.
+
 ## Verification
 
 - Tests at the CLI seam: `tests/test_remove_worktree.py` uses temporary git repositories and a bare
