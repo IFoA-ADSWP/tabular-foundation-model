@@ -28,7 +28,7 @@ route. This page is the index of the tree itself.
 | `check.sh` | **The single definition of this repository's checks.** `./scripts/check.sh` runs all eight; `./scripts/check.sh ruff` runs one. CI calls this script per job rather than restating a command. |
 | `bootstrap_dev.sh` | Builds `.venv` from `requirements.lock` and asserts the pins (#530). The canonical first command. |
 | `new_worktree.sh` | Creates a worktree that actually contains the repository, and removes its own leftovers if the check fails. Prints the matching removal command. |
-| `remove_worktree.sh` | Removes a clean done worktree and deletes its local branch; `--stale` sweeps eligible pushed/remote-deleted trees. Refuses main, locked, detached, dirty, unpushed and live-remote cases; ignored files such as `.DS_Store` and `.venv` go with the tree. |
+| `remove_worktree.sh` | Removes a clean done worktree and deletes its local branch; `--stale` sweeps eligible pushed/remote-deleted trees. Refuses main, locked, detached, dirty, unpushed and live-remote cases; a `gh` fallback for pruned tracking refs checks the merged PR head SHA. Ignored files such as `.DS_Store` and `.venv` go with the tree. |
 | `check_citations.py` | A bare run id in `docs/` must resolve to `results/<id>/capture.json` with hashes. Run as `./scripts/check.sh citation`. |
 | `check_doc_links.py` | Every reference under `docs/` resolves. `plans/` and `archive/` are citations and are skipped. |
 | `check_doc_status.py` | Every report in the three tiers states what it is in its first fifteen lines; also enforces the findings registry's shape. |

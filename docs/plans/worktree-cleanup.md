@@ -14,7 +14,8 @@ step.
   branch once the remote branch is gone and either the branch is already an ancestor of
   `origin/main` (explicit removal only), or it was pushed (`origin` upstream present), has no local
   commits beyond its remote-tracking ref, and its remote branch was deleted — with a `gh` merged-PR
-  fallback when the tracking ref was pruned. It refuses the main worktree, locked/detached trees,
+  fallback when the tracking ref was pruned, matching the local branch tip to a merged PR's
+  `headRefOid` (or an ancestor when the object exists locally). It refuses the main worktree, locked/detached trees,
   tracked or untracked non-ignored changes, branches with unpushed commits and branches whose
   remote still exists. Ignored files such as `.DS_Store` and `.venv` are removed with the tree.
   The remote-deleted path cannot distinguish a squash merge from a closed PR whose branch was

@@ -107,9 +107,9 @@ is_dirty() {
   [ -n "$(git -C "$path" status --porcelain --untracked-files=normal 2>/dev/null || echo dirty)" ]
 }
 
-gh_pr_is_merged() {
-  local branch="$1" origin_url slug merged_count
-  command -v gh >/dev/null 2>&1 || return 1
+gh_pr_merged_heads() {
+  local branch="$1" origin_url slug
+  command -v gh >/dev/null 2>&1 || return 0
   origin_url="$(git remote get-url origin 2>/dev/null || true)"
   slug=""
   case "$origin_url" in
@@ -119,16 +119,28 @@ gh_pr_is_merged() {
       ;;
   esac
   if [ -n "$slug" ]; then
-    merged_count="$(gh pr list -R "$slug" --head "$branch" --state merged \
-      --json number --jq 'length' 2>/dev/null || true)"
+    gh pr list -R "$slug" --head "$branch" --state merged --limit 20 \
+      --json headRefOid --jq '.[] | .headRefOid // empty' 2>/dev/null || true
   else
-    merged_count="$(gh pr list --head "$branch" --state merged \
-      --json number --jq 'length' 2>/dev/null || true)"
+    gh pr list --head "$branch" --state merged --limit 20 \
+      --json headRefOid --jq '.[] | .headRefOid // empty' 2>/dev/null || true
   fi
-  case "$merged_count" in
-    ''|*[!0-9]*) return 1 ;;
-  esac
-  [ "$merged_count" -gt 0 ]
+}
+
+branch_matches_merged_pr_head() {
+  local branch="$1" merged_heads="$2" local_sha head_sha
+  local_sha="$(git rev-parse "refs/heads/$branch")"
+  while IFS= read -r head_sha; do
+    [ -n "$head_sha" ] || continue
+    if [ "$local_sha" = "$head_sha" ]; then
+      return 0
+    fi
+    if git cat-file -e "${head_sha}^{commit}" 2>/dev/null &&
+      git merge-base --is-ancestor "$local_sha" "$head_sha" 2>/dev/null; then
+      return 0
+    fi
+  done <<< "$merged_heads"
+  return 1
 }
 
 check_branch_removable() {
@@ -160,8 +172,14 @@ check_branch_removable() {
 
   tracking="refs/remotes/origin/$branch"
   if ! git show-ref --verify --quiet "$tracking"; then
-    if gh_pr_is_merged "$branch"; then
-      return 0
+    local merged_heads
+    merged_heads="$(gh_pr_merged_heads "$branch")"
+    if [ -n "$merged_heads" ]; then
+      if branch_matches_merged_pr_head "$branch" "$merged_heads"; then
+        return 0
+      fi
+      REASON="branch $branch has local commits not in the merged PR head"
+      return 1
     fi
     REASON="branch $branch has no local remote-tracking ref $tracking and no merged PR confirmed"
     return 1

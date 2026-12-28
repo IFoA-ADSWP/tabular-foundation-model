@@ -114,13 +114,15 @@ remove them. Once the branch is merged, run from any checkout:
 
 A worktree is eligible when it has no tracked or untracked non-ignored changes (ignored files such
 as `.DS_Store` and `.venv` are removed with the tree), its remote branch is gone, and its branch is
-either already an ancestor of `origin/main` (explicit `<branch|path>` removal only) or was pushed to
-`origin`, has no local commits beyond its remote-tracking ref, and its remote branch was deleted. If
-`git fetch --prune` removed the tracking ref after merge, the script asks `gh` whether a merged PR
-matches the branch. The remote-deleted evidence cannot distinguish a squash merge from a closed PR
-whose remote branch was deleted; both qualify. The script refuses the main worktree, locked or
-detached worktrees, dirty trees, branches with unpushed commits, and branches whose remote branch
-still exists; `--stale` sweeps only pushed/remote-deleted trees and prints why it kept each tree.
+either already an ancestor of `origin/main` (explicit `<branch|path>` removal only; falls back to
+local `main` if `origin/main` is absent) or was pushed to `origin`, has no local commits beyond its
+remote-tracking ref, and its remote branch was deleted. If `git fetch --prune` removed the tracking
+ref after merge, the script asks `gh` for merged PRs on the branch and requires the local branch tip
+to equal (or be an ancestor of, when the object exists locally) the merged PR's `headRefOid`. The
+remote-deleted evidence cannot distinguish a squash merge from a closed PR whose remote branch was
+deleted; both qualify. The script refuses the main worktree, locked or detached worktrees, dirty
+trees, branches with unpushed commits, and branches whose remote branch still exists; `--stale`
+sweeps only pushed/remote-deleted trees and prints why it kept each tree.
 
 A `du -sh` measurement on the 14 session worktrees on 2026-12-27 gave ~856 MB each (`results/`
 ~518 MB, `scripts/` ~214 MB, `data/` ~92 MB), plus any `.venv`; do not leave merged trees behind.

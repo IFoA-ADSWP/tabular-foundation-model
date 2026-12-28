@@ -51,6 +51,21 @@ def run_script(repo: Path, *args: str, path: str | None = None) -> subprocess.Co
     )
 
 
+def write_gh_stub(
+    tmp_path: Path, output: str, args_file: Path | None = None
+) -> str:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    lines = ["#!/bin/sh"]
+    if args_file is not None:
+        lines.append(f'printf "%s\\n" "$@" > "{args_file}"')
+    lines.append(f"printf '%s\\n' '{output}'" if output else ":")
+    gh = bin_dir / "gh"
+    gh.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    gh.chmod(0o755)
+    return f"{bin_dir}:{os.environ['PATH']}"
+
+
 @pytest.fixture
 def repo(tmp_path: Path) -> tuple[Path, Path]:
     remote = tmp_path / "remote.git"
@@ -164,18 +179,50 @@ def test_removes_when_tracking_ref_was_pruned_but_gh_confirms_a_merged_pr(repo, 
     root, remote = repo
     branch = "docs/pruned"
     path = add_pushed_worktree(root, remote, branch)
+    head = git(root, "rev-parse", f"refs/heads/{branch}").stdout.strip()
     git(root, "update-ref", "-d", f"refs/remotes/origin/{branch}")
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir()
-    gh = bin_dir / "gh"
-    gh.write_text("#!/bin/sh\necho 1\n", encoding="utf-8")
-    gh.chmod(0o755)
+    args_file = tmp_path / "gh-args"
+    path_env = write_gh_stub(tmp_path, head, args_file)
 
-    result = run_script(root, branch, path=f"{bin_dir}:{os.environ['PATH']}")
+    result = run_script(root, branch, path=path_env)
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert not path.exists()
     assert not branch_exists(root, branch)
+    args = args_file.read_text(encoding="utf-8").splitlines()
+    assert "merged" in args and "--head" in args and branch in args
+
+
+def test_pruned_tracking_fallback_refuses_local_commits_after_the_merged_pr(repo, tmp_path):
+    root, remote = repo
+    branch = "docs/pruned-ahead"
+    path = add_pushed_worktree(root, remote, branch)
+    merged_head = git(root, "rev-parse", f"refs/heads/{branch}").stdout.strip()
+    git(root, "update-ref", "-d", f"refs/remotes/origin/{branch}")
+    (path / "later.txt").write_text("unpushed work\n", encoding="utf-8")
+    git(path, "add", ".")
+    git(path, "commit", "-m", "local commit after the merged PR")
+
+    result = run_script(root, branch, path=write_gh_stub(tmp_path, merged_head))
+
+    assert result.returncode != 0
+    assert "not in the merged PR head" in (result.stdout + result.stderr)
+    assert path.exists()
+    assert branch_exists(root, branch)
+
+
+def test_pruned_tracking_fallback_refuses_when_gh_has_no_merged_pr(repo, tmp_path):
+    root, remote = repo
+    branch = "docs/pruned-unmerged"
+    path = add_pushed_worktree(root, remote, branch)
+    git(root, "update-ref", "-d", f"refs/remotes/origin/{branch}")
+
+    result = run_script(root, branch, path=write_gh_stub(tmp_path, ""))
+
+    assert result.returncode != 0
+    assert "no merged PR confirmed" in (result.stdout + result.stderr)
+    assert path.exists()
+    assert branch_exists(root, branch)
 
 
 def test_refuses_a_detached_worktree(repo):
