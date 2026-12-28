@@ -62,26 +62,30 @@ echo "============================================================"
 echo "BOOTSTRAP — branch=$BRANCH experiment=${EXPERIMENT:-none} arms=$ARMS workdir=$WORKDIR"
 echo "============================================================"
 
-# ---- 0. Always emit the completion marker, on EVERY exit path ----
-# The runner polls the log for this exact string. Without it an aborted
-# bootstrap is indistinguishable from a slow one, so the runner waits out its
-# whole ceiling while the instance bills -- which is precisely how a 60-minute
-# leak happened. A trap makes that structurally impossible.
+# ---- 0. Always emit the completion/result markers, on EVERY exit path (#425) ----
+# The runner polls for BOOTSTRAP FINISHED; without it an aborted bootstrap looks slow and
+# bills out the ceiling (a 60-minute leak). A trap makes both markers structural.
 _BOOTSTRAP_DONE=0
+BOOTSTRAP_REASON=""
+b_out=""
 finish() {
+    local rc=$?
+    local o="${b_out:-failed}" r="exited rc=$rc"
     [ "$_BOOTSTRAP_DONE" -eq 1 ] && return 0
     _BOOTSTRAP_DONE=1
+    case "$rc" in
+        0) [ -n "$b_out" ] || o=ran; r=completed ;;
+        2|3) [ -n "$b_out" ] || o=refused ;;
+    esac
     echo
+    echo "########## BOOTSTRAP RESULT outcome=$o rc=$rc reason=${BOOTSTRAP_REASON:-$r} ##########"
     echo "BOOTSTRAP FINISHED"
 }
 trap finish EXIT
 
-# ---- 0b. Validate the mode BEFORE the paid work ----
-# Deliberately after the completion trap and before the GPU check, deps and weight fetch: a
-# typo, or a launch that names a frame alongside a mode, must still emit BOOTSTRAP FINISHED
-# (or the launcher polls out its whole ceiling and destroys the instance) but must not install
-# dependencies or download a checkpoint first. These are the same two checks the launcher makes
-# for free; this copy is authoritative when the script is run directly on a box.
+# ---- 0b. Validate the mode BEFORE the paid work (after the trap, so a refusal still emits) ----
+# A bad mode must not install deps or download a checkpoint; this copy is authoritative on a
+# box. These are the same two checks the launcher makes for free.
 if [ -n "$BENCHMARK" ]; then
     case "$BENCHMARK" in
         regressor-fit) ;;
@@ -153,8 +157,8 @@ cd "$WORKDIR" || exit 2
 # emission failed, and fitting would pay twice for what the box already has.
 if [ "$FAIRTEST" = "primary" ] && [ -f scripts/gpu_helpers/reemit_on_box.sh ]; then
     bash scripts/gpu_helpers/reemit_on_box.sh; _reemit=$?
-    [ "$_reemit" -eq 0 ] && { finish; exit 0; }
-    [ "$_reemit" -eq 2 ] && { finish; exit 1; }
+    [ "$_reemit" -eq 0 ] && exit 0
+    [ "$_reemit" -eq 2 ] && { BOOTSTRAP_REASON="reemit failed"; exit 1; }
 fi
 
 # ---- 3. Dependencies ----
@@ -367,6 +371,7 @@ print("  TABPFN_AUTH_OK - weights downloaded and a fit completed")
 '
 PREFLIGHT_RC=$?
 if [ "$PREFLIGHT_RC" -ne 0 ]; then
+    BOOTSTRAP_REASON="preflight failed: weights/licence unavailable (rc=$PREFLIGHT_RC)"
     echo "########## PREFLIGHT FAILED (rc=$PREFLIGHT_RC) ##########" >&2
     echo "FATAL: the token/licence cannot download weights; refusing to run arms" >&2
     echo "       that would fail identically. Accept the licence at" >&2
@@ -396,6 +401,8 @@ if [ -n "$BENCHMARK" ]; then
     python3 scripts/benchmarks/benchmark_regressor_fit.py --measure --out "$BENCH_RECORD"
     BENCH_RC=$?
     if [ "$BENCH_RC" -ne 0 ]; then
+        b_out=failed
+        BOOTSTRAP_REASON="benchmark rc=$BENCH_RC"
         echo "########## BENCHMARK EXITED rc=$BENCH_RC (no measurement record) ##########" >&2
     fi
 
@@ -403,7 +410,6 @@ if [ -n "$BENCHMARK" ]; then
     echo "########## ARTIFACTS ##########"
     ls -l "$BENCH_OUT" 2>/dev/null
     bash scripts/gpu_helpers/emit_artifacts.sh "$BENCH_OUT"
-    finish
     exit "$BENCH_RC"
 fi
 
@@ -423,6 +429,8 @@ if [ "$FAIRTEST" = "gate" ]; then
     python3 scripts/run_fair_test.py --gate --out-root results --run-id "$FT_STAMP"
     FT_RC=$?
     if [ "$FT_RC" -ne 0 ]; then
+        b_out=failed
+        BOOTSTRAP_REASON="fairtest gate rc=$FT_RC"
         echo "########## FAIRTEST EXITED rc=$FT_RC (no gate summary) ##########" >&2
     fi
     # The CLI writes results/resolution_gate_<run id>.json; emit a directory holding it.
@@ -431,7 +439,6 @@ if [ "$FAIRTEST" = "gate" ]; then
     echo "########## ARTIFACTS ##########"
     ls -l "$FAIR_OUT" 2>/dev/null
     bash scripts/gpu_helpers/emit_artifacts.sh "$FAIR_OUT"
-    finish
     exit "$FT_RC"
 fi
 
@@ -468,12 +475,11 @@ if [ "$FAIRTEST" = "primary" ]; then
         index=$((index + 1))
     done
     if [ -n "$FAILED_TARGETS" ]; then
+        BOOTSTRAP_REASON="fairtest missing:$FAILED_TARGETS"
         echo
         echo "########## FAIRTEST INCOMPLETE: no capture for$FAILED_TARGETS ##########" >&2
-        finish
         exit 1
     fi
-    finish
     exit 0
 fi
 
@@ -572,4 +578,4 @@ ls -lR outputs/finetune/pilot 2>/dev/null | head -40
 echo
 echo "########## ARTIFACTS ##########"
 bash scripts/gpu_helpers/emit_artifacts.sh outputs/finetune/pilot
-finish
+exit 0

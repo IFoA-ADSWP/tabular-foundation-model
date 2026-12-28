@@ -1,6 +1,14 @@
 # Regime Characterization — When Default TabPFN Wins (Issue #53)
 
-> **Status:** current as of 2026-11-21 — the adoption rule it states has not been revised.
+> **Status:** current as of 2026-11-21, amended 2026-12-27 (#660) with version-scope notes in
+> §1–§3 — the adoption rule it states has not been revised.
+
+> **Version scope (2026-12-27, inventory #626).** Unless a row says otherwise, §1–§3 report the
+> **v3** frontier. Later v3.5 re-tests: `eudirectlapse` loss did **not reproduce** (§17.3; the row is
+> withdrawn); `ausprivauto0405` calibration exception does not hold on v3.5 (§18); on `norauto` the
+> LightGBM loss reverses but an exposure-aware GLM edges both versions (§19.4); `bemtl97` loss
+> reverses (§20); `bemtl16` row is pre-leak-fix — clean result §21; size sweep 9/9 on v3.5 (§23).
+> Read §2–§3 with those updates; the v3 numbers stay as the historical record.
 
 Analysis note feeding the adoption guidance (one-pager `../../archive/frontier-benchmark/TABPFN_BENCHMARK_SUMMARY.md`).
 Answers: what distinguishes the datasets where default TabPFN wins from those where it is
@@ -27,19 +35,19 @@ where the report records it. TabPFN n_params is the settled constant 10,000,000 
 | dataset | rows | target (metric) | balance | TabPFN mean ± SE | position | best competitor (mean, params) | GLM floor (params, score; gap) | outcome class |
 |---|---|---|---|---|---|---|---|---|
 | coil2000 | 9,822 | CARAVAN purchase (log loss) | 6% pos | 0.20059 ± 0.00221 | **on frontier, best** | lr 0.20554 (86) | lr 0.20554 (86); +2.5% | WIN |
-| bemtl16 † | 58,723 | liability claims (log loss) | 36.0% pos | 0.23803 ± 0.00129 | **on frontier, best** | lgbm 0.23985 (3,100) | logisticglm 0.26315 (14); +10.6% | WIN |
+| bemtl16 † | 58,723 | liability claims (log loss) | 36.0% pos | 0.23803 ± 0.00129 | **on frontier, best** | lgbm 0.23985 (3,100) | logisticglm 0.26315 (14); +10.6% | WIN (clean: §21) |
 | uslapseagent | 29,317 | surrender (log loss) | 38% pos | 0.24909 ± 0.00518 | **on frontier, best** | cat 0.25286 (63,394) | logisticglm 0.27624 (11); +10.9% | WIN |
 | ausautoBI8999 | 22,036 | log AggClaim (RMSE) | continuous | 0.96491 ± 0.00868 | **on frontier, best** | cat 0.96883 (63,944) | ols 1.07133 (12); +11.0% | WIN |
 | ausprivauto0405_vehvalue | 67,856 | VehValue (RMSE) | continuous | 0.71162 ± 0.01246 | **on frontier, best** | lgbm 0.71645 (3,100) | poissonglm 1.00932 (7); +41.8% | WIN (within SE of lgbm) |
-| norauto | 184,000 | NbClaim (log loss) | 4.6% pos | 0.17619 ± 0.00061 | on frontier (fold-noise tie) | lgbm 0.17518 (3,100) | logisticglm 0.17846 (6); +1.9% | TIE |
-| bemtl97 | 163,212 | claim (log loss) | 11.2% pos | 0.34279 ± 0.00057 | on frontier (fold-noise tie) | lgbm 0.34177 (3,100) | lr 0.34270 (11); +0.3% | TIE |
-| ausprivauto0405 | 67,856 | ClaimOcc (log loss) | 6.8% pos | 0.24026 ± 0.00037 | **off frontier** | logisticglm 0.23947 (7) | GLM is the best; 0.0% | GLM-captured (retracted §14.11.3 — calibration tie, TabPFN best AUC of suite) |
+| norauto | 184,000 | NbClaim (log loss) | 4.6% pos | 0.17619 ± 0.00061 | on frontier (fold-noise tie) | lgbm 0.17518 (3,100) | logisticglm 0.17846 (6); +1.9% | TIE (v3; §19) |
+| bemtl97 | 163,212 | claim (log loss) | 11.2% pos | 0.34279 ± 0.00057 | on frontier (fold-noise tie) | lgbm 0.34177 (3,100) | lr 0.34270 (11); +0.3% | TIE (v3; §20) |
+| ausprivauto0405 | 67,856 | ClaimOcc (log loss) | 6.8% pos | 0.24026 ± 0.00037 | **off frontier** | logisticglm 0.23947 (7) | GLM is the best; 0.0% | GLM-captured (retracted §14.11.3 — calibration tie, TabPFN best AUC of suite; v3 only — does not hold on v3.5, §18) |
 | spanish_motor_freq | 53,502 | N_claims_year (Poisson dev) | 11.1% >0 | 0.98764 ± 0.01624 | **off frontier** | lgbm 0.89157 (3,100) | poissonglm 1.01250 (21); null dev 1.0123 — GLM at the intercept floor; +13.6% vs lgbm | DOMINATED |
 | spanish_motor_severity | 53,502 | log1p cost (RMSE) | continuous | 1.88616 ± 0.01165 | **off frontier** (5th of 8) | lgbm 1.83719 (3,100) | ols 1.87810 (21); +2.2% | DOMINATED |
 | bemtl97_amount ‡ | 163,212 | log1p amount (RMSE) | ~89% zero mass | 0.72825 ± 0.01057 | **off frontier** | lgbm 0.48499 (3,100) | ols 0.70799 (12); +46.0% | DOMINATED |
 | freMTPL2freq | 678,013 | frequency (Poisson dev) | count | 0.38770 ± 0.00201 | **off frontier** | lgbm 0.29113 (3,100) | poissonglm 0.32109 (11); +10.3% | DOMINATED |
 | spanish_motor_lapse | 53,502 | surrender (AUC) | 35.4% pos | **0.7553 ± 0.0026** | wins all 5 folds | lgbm 0.7500 ± 0.0022 | LR 0.6841 ± 0.0015 (gap 0.071 AUC / +9.4% on TabPFN) | WIN |
-| eudirectlapse | 23,000 | lapse (AUC) | 12.8% pos | 0.6101 ± 0.0049 | loses all 5 folds | linear 0.6260 ± 0.0037 | LR is the best; 0.0% | LOSE |
+| eudirectlapse | 23,000 | lapse (AUC) | 12.8% pos | 0.6101 ± 0.0049 | loses all 5 folds | linear 0.6260 ± 0.0037 | LR is the best; 0.0% | WITHDRAWN — did not reproduce (§17.3) |
 
 † bemtl16: computed with a target leak (`claim_responsibility_rate`, issue #216). On clean
 data (master report §21) TabPFN is still best — 0.5968 ± 0.0022 vs LightGBM 0.5985 — but the
@@ -57,7 +65,8 @@ cells** — all six ≤5K cells plus both small full-size cells (coil2000 9,822,
 fold-noise margin.
 
 Totals across the 14 tasks: **6 wins, 2 fold-noise ties, 6 losses; on the parsimony
-frontier 7 of 12 frontier datasets** (one-pager §"The evidence"; §14.4). **The counts are over different
+frontier 7 of 12 frontier datasets** (one-pager §"The evidence"; §14.4) — v3 counts; the
+`eudirectlapse` loss is withdrawn (§17.3). **The counts are over different
 sets**, which is why they do not add up to each other: the 14 tasks are the 12 frontier datasets plus the
 two lapse studies at the foot of the table (`spanish_motor_lapse`, `eudirectlapse`); the 6 wins are the
 five frontier bests plus Spanish lapse; and the 7 on the frontier are those five plus the two fold-noise
@@ -118,19 +127,25 @@ signal (Spanish freq: Poisson GLM at the null floor). Classify each dataset:
   ausautoBI8999 (+11.0%), vehvalue (+41.8%), spanish_lapse (0.071 AUC),
   spanish_freq (+13.6%), spanish_severity (+2.2%), bemtl97_amount (+46.0%),
   freMTPL2freq (+10.3%).
-- **(b) GLM-captured** — linear floor within ~2% of achievable: norauto (+1.9%),
-  bemtl97 (+0.3%), ausprivauto0405 (0.0%, GLM is best on log loss; TabPFN best AUC,
-  §14.11.3), eudirectlapse (0.0%, LR is best).
+- **(b) GLM-captured** — linear floor within ~2% of achievable: norauto (+1.9%, v3; loss
+  reverses on v3.5, exposure-aware GLM edges, §19.4), bemtl97 (+0.3%, v3; reverses on
+  v3.5, §20), ausprivauto0405 (0.0%, GLM is best on log loss; TabPFN best AUC, §14.11.3;
+  v3 only — does not hold on v3.5, §18), eudirectlapse (0.0%, published v3 loss withdrawn
+  — did not reproduce, §17.3).
 
 **Result — the hypothesis is half-right, and the freq example misreads its own evidence.**
 
 *Confirmed direction (b): when GLMs already capture the signal, TabPFN has no edge on
 log loss/calibration — but holds a significant AUC ranking edge on 2 of the 4
-GLM-captured tasks (norauto, bemtl97; ausprivauto0405 at +1.5 SE, §14.11.3).* ausprivauto0405 was TabPFN's only outright frontier
+GLM-captured tasks (norauto, bemtl97; ausprivauto0405 at +1.5 SE, §14.11.3).* *(2026-12-27:
+this is among the nine harness Methods — an exposure-aware GLM edges `norauto` on AUC, §19.4;
+on v3.5 the `ausprivauto0405` calibration exception does not hold (§18), the `norauto` and
+`bemtl97` LightGBM losses reverse (§19, §20), and the `eudirectlapse` row is withdrawn (§17.3).)* ausprivauto0405 was TabPFN's only outright frontier
 domination (7-param logisticglm beats it beyond SE on log loss, §14.7; retracted on the
-full metric set, §14.11.3); eudirectlapse goes to LR all 5 folds (§14.10); norauto and
-bemtl97 reduce TabPFN to a beyond-SE fold-noise tie on log loss (§14.6, §14.3) while
-TabPFN still wins AUC (2.5–2.6 SE, §14.11.3). GLM gap ≈ 0 ⇒ no log-loss win, in 4/4
+full metric set, §14.11.3); eudirectlapse goes to LR all 5 folds (§14.10 — withdrawn, did not
+reproduce, §17.3); norauto and bemtl97 reduce TabPFN to a beyond-SE fold-noise tie on log loss
+(§14.6, §14.3) while TabPFN still wins AUC (2.5–2.6 SE, §14.11.3; nine harness Methods — an
+exposure-aware GLM edges `norauto`, §19.4). GLM gap ≈ 0 ⇒ no log-loss win, in 4/4
 cases.
 
 *Contradicted direction (a): thin signal is necessary but NOT sufficient — 4 of the 10
@@ -198,9 +213,11 @@ won every classification task tested (8/9 sweep cells including the two full-siz
 > **Expect otherwise:** TabPFN dominated on the trade-off at scale — every off-frontier
 > frontier point sits at ≥53.5K rows (`plot_money_chart.py`) — with no edge when the GLM
 > floor already sits within ~2% of achievable (ausprivauto0405, eudirectlapse, norauto,
-> bemtl97: GLM gap ≈ 0 ⇒ no log-loss edge, no win in 4/4 — note §14.11 AUC rescore:
-> TabPFN holds the ranking edge even in GLM-captured regimes (norauto, bemtl97,
-> ausprivauto0405)), and no edge on frequency targets at scale even
+> bemtl97: GLM gap ≈ 0 ⇒ no log-loss edge, no win in 4/4 (v3; `eudirectlapse` withdrawn
+> §17.3; §18–§20 for v3.5) — note §14.11 AUC rescore:
+> TabPFN holds the ranking edge even in GLM-captured regimes among the nine harness
+> Methods (norauto, bemtl97, ausprivauto0405; an exposure-aware GLM edges `norauto` on
+> AUC, §19.4)), and no edge on frequency targets at scale even
 > when the GLM floor is weak, because there the signal is tree-extractable only (Spanish
 > freq: LGBM 0.8916 vs TabPFN 0.9876, Poisson GLM at the 1.0123 null floor; freMTPL2freq
 > at 678K rows). "Tree-extractable only" is scoped to the count axis: reframed as
@@ -208,6 +225,12 @@ won every classification task tested (8/9 sweep cells including the two full-siz
 > AUC rank #1, paired-significant, seed-stable (§14.14). Between the two regimes, prefer the GLM: the 11–86-param GLM family is
 > never dominated on any dataset (§14.4), and on frequency it is statistically
 > indistinguishable from TabPFN at 21 params (§14.9).
+
+> **Version note (2026-12-27, inventory #626).** The paste-ready descriptor above is the v3-era
+> text. Apply the §1 scope note: the `eudirectlapse` loss is withdrawn (§17.3); on v3.5 the
+> `ausprivauto0405` calibration exception does not hold (§18), the `norauto` and `bemtl97`
+> LightGBM losses reverse (§19, §20), `bemtl16` is clean (§21), and the size sweep is 9/9 (§23).
+> The exposure-aware GLM exception on `norauto` (§19.4) sits outside the nine-Method baseline set.
 
 ## 4. Caveats
 

@@ -427,6 +427,17 @@ T_CREATE=""; T_RUNNING=""; T_END=""
 # `CUDA=` override silently a default.
 GPU_NAME=""; DPH=""; GPU_RAM=""; CPU_RAM="${CPU_RAM:-}"; REL=""; CUDA="${CUDA:-}"
 BOOTSTRAP_RC=""
+# The bootstrap's terminal result (#425): ran / refused / failed and its single-line reason.
+# Carried into the run record (and so the ledger), not only the log.
+RUN_OUTCOME=""
+RUN_OUTCOME_REASON=""
+# Record a launcher-side failure without clobbering a bootstrap/abort reason already set.
+fail_outcome() {
+    if [ -z "$RUN_OUTCOME" ] || [ "$RUN_OUTCOME" = "ran" ]; then
+        RUN_OUTCOME="failed"
+        RUN_OUTCOME_REASON="$1"
+    fi
+}
 # Recorded so a host that successfully pulls this image can be reused: a warm
 # image cache is what separates the pulls that completed from the ones that stalled.
 MACHINE_ID=""; HOST_ID=""
@@ -543,12 +554,17 @@ record_run() {
     local end="${T_END:-$(date -u +%s)}"
     local wall_s=$(( end - T_CREATE ))
     [ "$wall_s" -lt 0 ] && wall_s=0
+    if [ -z "$RUN_OUTCOME" ]; then
+        RUN_OUTCOME="failed"
+        RUN_OUTCOME_REASON="${ABORT_REASON:-launch ended before the bootstrap ran}"
+    fi
 
     mkdir -p "$OUTDIR"
 
-    python3 - "$REPO_DIR" "$RUN_STAMP" "$wall_s" "$OUTDIR" <<PY
+    python3 - "$REPO_DIR" "$RUN_STAMP" "$wall_s" "$OUTDIR" "$RUN_OUTCOME" "$RUN_OUTCOME_REASON" <<PY
 import csv, json, os, sys
 repo, stamp, wall_s, outdir = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
+outcome, outcome_reason = sys.argv[5], sys.argv[6]
 os.makedirs(outdir, exist_ok=True)
 
 rec = {
@@ -575,6 +591,8 @@ rec = {
     "wall_minutes": round(wall_s / 60.0, 2),
     "est_cost_usd": round(wall_s / 3600.0 * float("$DPH" or 0), 4),
     "bootstrap_rc": "$BOOTSTRAP_RC",
+    "outcome": outcome,
+    "outcome_reason": outcome_reason,
     "abort_reason": "$ABORT_REASON",
 }
 
@@ -770,6 +788,13 @@ fi
 # non-zero, the trap destroys the instance, and the payload never ships.
 if [ -n "$SEEDS" ]; then
     SEED_COUNT="$(printf '%s' "$SEEDS" | awk -F, '{print NF}')"
+elif [ -n "$EXPERIMENT" ]; then
+    # Omitting --seeds against a declared experiment runs its whole declared range (#450), so
+    # count the declaration, not one seed (#826). A refusal here still costs nothing.
+    SEED_COUNT="$(python3 "$REPO_DIR/scripts/gpu_helpers/declared_seeds.py" "$EXPERIMENT")" || {
+        echo "FATAL: cannot resolve the seed count of declared experiment '$EXPERIMENT'." >&2
+        exit 2
+    }
 else
     SEED_COUNT=1
 fi
@@ -950,9 +975,10 @@ BOOTSTRAP_B64="$(gzip -9c "$REPO_DIR/scripts/gpu_helpers/bootstrap_pilot.sh" | b
     # Only names the box actually honours: `TFM_REQUIRE_CLEAN_TREE` is hard-exported to 1 by the
     # bootstrap, so forwarding it would be a control that cannot move. A dead entry is worse than
     # no entry, because it reads like one.
-    for _passthrough in TFM_EXPECT_CHECKPOINT TFM_DATA_REF TFM_DATA_REPO TFM_WEIGHTS_MANIFEST \
+    for _passthrough in TFM_EXPECT_CHECKPOINT TFM_DATA_REF TFM_DATA_REPO \
                        TFM_CHUNK_LINES TFM_CHUNK_PAUSE TFM_CHUNK_REPEAT TFM_CHUNK_PASSES TFM_TRAIN_ROWS \
                        TFM_FAIRTEST_TARGETS TFM_FAIRTEST_ARMS TFM_FAIRTEST_SEEDS \
+                       TABPFN_MODEL_PATH TABPFN_ENV_FILE HF_TOKEN HUGGINGFACE_HUB_TOKEN \
                        TABPFN_PIN SKLEARN_PIN PANDAS_PIN PYARROW_PIN CATBOOST_PIN; do
         if [ -n "${!_passthrough:-}" ]; then
             printf 'export %s=%q\n' "$_passthrough" "${!_passthrough}"
@@ -1101,6 +1127,17 @@ if [ "$TRANSPORT" = "ssh" ]; then
         "TABPFN_TOKEN='$TABPFN_TOKEN' EXPERIMENT='$EXPERIMENT' ARMS='$ARMS' DATASET='$DATASET' TRAIN_SIZE='$TRAIN_SIZE' TEST_SIZE='$TEST_SIZE' SEEDS='$SEEDS' BENCHMARK='$BENCHMARK' FAIRTEST='$FAIRTEST' TFM_RUN_STAMP='$RUN_STAMP' bash -s" \
         < "$REPO_DIR/scripts/gpu_helpers/bootstrap_pilot.sh"
     RUN_RC=$?
+    # Over ssh the bootstrap's own exit status is the result (no log channel to parse).
+    if [ "$RUN_RC" -eq 0 ]; then
+        RUN_OUTCOME="ran"
+        RUN_OUTCOME_REASON="ssh exit 0"
+    elif [ "$RUN_RC" -eq 2 ] || [ "$RUN_RC" -eq 3 ]; then
+        RUN_OUTCOME="refused"
+        RUN_OUTCOME_REASON="ssh exit rc=$RUN_RC"
+    else
+        RUN_OUTCOME="failed"
+        RUN_OUTCOME_REASON="ssh exit rc=$RUN_RC"
+    fi
 else
     # The bootstrap already started at container boot via --onstart, so there is
     # nothing to launch here: watch the container log until it reports completion.
@@ -1144,6 +1181,7 @@ else
     stall_abort() {
         ABORT_REASON="$1"
         RUN_RC=1
+        fail_outcome "$1"
         echo "WARNING: $1" >&2
         if grep -aqE '^########## EMIT |^__ARTIFACTS_INFO__' "$RUN_OUT" 2>/dev/null; then
             KEEP=1
@@ -1166,6 +1204,7 @@ else
             echo "       payload. The box is released. Re-run from a clone that nothing prunes." >&2
             ABORT_RELEASE=1
             RUN_RC=1
+            fail_outcome "the launch's checkout at $REPO_DIR vanished"
             break
         fi
         NOW_S="$(date -u +%s)"
@@ -1272,12 +1311,54 @@ except Exception:
         # 8,000-line window for about five chunk-blocks, and more polls per window is free.
         sleep "$POLL_SECONDS"
     done
+    if [ "$BOOTSTRAP_DONE" = "1" ]; then
+        # The terminal result is the only thing that says what happened (#425). Missing,
+        # unrecognised, or non-zero is a failure -- fail closed rather than trusting the poll.
+        RESULT_LINE="$(grep -a '^########## BOOTSTRAP RESULT ' "$RUN_OUT" 2>/dev/null | tail -1)"
+        RESULT_COUNT="$(grep -ac '^########## BOOTSTRAP RESULT ' "$RUN_OUT" 2>/dev/null || true)"
+        if [ "${RESULT_COUNT:-0}" -gt 1 ]; then
+            RUN_RC=1
+            RUN_OUTCOME="failed"
+            RUN_OUTCOME_REASON="multiple terminal result markers in the log (fail closed)"
+            echo "REFUSING: multiple bootstrap result markers in the log (fail closed)." >&2
+        elif [ -z "$RESULT_LINE" ]; then
+            RUN_RC=1
+            RUN_OUTCOME="failed"
+            RUN_OUTCOME_REASON="no terminal result marker in the log (fail closed)"
+            echo "REFUSING: the box reported BOOTSTRAP FINISHED with no terminal result marker." >&2
+        elif printf '%s\n' "$RESULT_LINE" | grep -Eq '^########## BOOTSTRAP RESULT outcome=(ran|refused|failed) rc=[0-9][0-9]* reason=.* ##########$'; then
+            RESULT_OUTCOME="$(printf '%s\n' "$RESULT_LINE" | sed -E 's/^########## BOOTSTRAP RESULT outcome=([a-z]+) rc=.*$/\1/')"
+            RESULT_RC="$(printf '%s\n' "$RESULT_LINE" | sed -E 's/^.* rc=([0-9]+) reason=.*$/\1/')"
+            RESULT_REASON="$(printf '%s\n' "$RESULT_LINE" | sed -E 's/^.* reason=(.*) ##########$/\1/')"
+            if [ "$RESULT_OUTCOME" = "ran" ] && [ "$RESULT_RC" = "0" ]; then
+                RUN_OUTCOME="ran"
+                RUN_OUTCOME_REASON="$RESULT_REASON"
+                echo "bootstrap outcome: ran (rc=0)"
+            else
+                RUN_RC=1
+                if [ "$RESULT_OUTCOME" = "ran" ]; then
+                    RUN_OUTCOME="failed"
+                    RUN_OUTCOME_REASON="result claimed ran but rc=${RESULT_RC}: ${RESULT_REASON}"
+                else
+                    RUN_OUTCOME="$RESULT_OUTCOME"
+                    RUN_OUTCOME_REASON="$RESULT_REASON"
+                fi
+                echo "REFUSING: bootstrap reported outcome=${RESULT_OUTCOME} rc=${RESULT_RC}: ${RESULT_REASON}" >&2
+            fi
+        else
+            RUN_RC=1
+            RUN_OUTCOME="failed"
+            RUN_OUTCOME_REASON="unrecognised terminal result marker: $RESULT_LINE"
+            echo "REFUSING: unrecognised bootstrap result marker (fail closed): $RESULT_LINE" >&2
+        fi
+    fi
     if [ "$BOOTSTRAP_DONE" != "1" ] && [ "$ABORT_RELEASE" -ne 1 ]; then
         echo "WARNING: bootstrap did not report BOOTSTRAP FINISHED within ${POLL_MINUTES} min." >&2
         echo "         The instance is about to be destroyed and the box ships its payload only on" >&2
         echo "         completion, so this batch's compute is being discarded. Re-run with fewer" >&2
         echo "         seeds, or --poll-minutes N above the measured runtime." >&2
         RUN_RC=1
+        fail_outcome "bootstrap did not report BOOTSTRAP FINISHED within ${POLL_MINUTES} min"
     fi
     if [ "$PRIMARY_MODE" = 1 ]; then
         # A capture arrives in chunks because no single window can hold it. Assemble here; a
@@ -1296,6 +1377,7 @@ except Exception:
             cp -R "$CHUNKS_DIR" "$OUTDIR/runs/$RUN_STAMP/chunks" 2>/dev/null || true
             : > "$ARTIFACTS_RAW"
             RUN_RC=1
+            fail_outcome "capture payload incomplete"
         fi
     fi
     echo "--- log tail ---"
@@ -1392,6 +1474,9 @@ case "$ART_RC" in
        RUN_RC=1 ;;
     *) echo "WARNING: artifact verification exited $ART_RC" >&2 ;;
 esac
+if [ "$ART_RC" -ge 5 ] && [ "$ART_RC" -le 8 ]; then
+    fail_outcome "artifact verification refused (rc=$ART_RC)"
+fi
 # A fair-test capture is an hour of paid fits, so a refused transfer keeps the instance rather
 # than destroying the evidence with the fault (#564).
 if [ "$PRIMARY_MODE" = 1 ] && [ "$ART_RC" -ne 0 ] && [ "$ABORT_RELEASE" -ne 1 ]; then
@@ -1412,6 +1497,7 @@ fi
 if { [ -n "$BENCHMARK" ] || [ -n "$FAIRTEST" ]; } && [ "$ART_RC" -ne 0 ]; then
     echo "REFUSING: the $([ -n "$BENCHMARK" ] && echo benchmark || echo fair-test) payload did not arrive intact (rc=$ART_RC)." >&2
     RUN_RC=1
+    fail_outcome "payload did not arrive intact (rc=$ART_RC)"
 fi
 
 echo
