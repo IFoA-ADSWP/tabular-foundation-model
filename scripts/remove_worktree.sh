@@ -1,16 +1,24 @@
 #!/usr/bin/env bash
-# Remove a worktree and its local branch after the branch is done (merged or abandoned).
+# Remove a worktree and its local branch after the branch is done (merged or closed).
 #
 #   ./scripts/remove_worktree.sh <branch|path>   # remove one worktree
 #   ./scripts/remove_worktree.sh --stale         # sweep eligible stale worktrees
 #
-# A clean worktree is eligible when its branch is already an ancestor of origin/main, or was
-# pushed to origin and the remote branch is now gone with no local commits beyond the
-# remote-tracking ref. The second case is how a squash-merged PR is recognised: its branch is
-# not an ancestry ancestor of main, but its remote branch has been deleted.
+# A clean worktree is eligible when its remote branch is gone and either:
+#   - for an explicit <branch|path> removal, its branch is already an ancestor of origin/main; or
+#   - it was pushed to origin and has no local commits beyond its remote-tracking ref (or `gh`
+#     confirms a merged PR for that branch when the tracking ref was pruned).
 #
-# It refuses the main worktree, locked or detached worktrees, dirty trees, branches with
-# unpushed commits, and branches whose remote branch still exists.
+# `--stale` uses only the pushed/remote-deleted path, never ancestry: a fresh worktree created at
+# origin/main is clean and ancestral but has no work to sweep.
+#
+# The remote-deleted shape is how a squash-merged PR usually looks: its branch is not an
+# ancestry ancestor of main, but its remote branch has been deleted. A closed PR whose remote
+# branch was deleted is indistinguishable by git alone and also qualifies.
+#
+# It refuses the main worktree, locked or detached worktrees, tracked or untracked non-ignored
+# changes, branches with unpushed commits, and branches whose remote branch still exists.
+# Ignored files (for example `.DS_Store`, caches and `.venv`) are removed with the tree.
 
 set -euo pipefail
 
@@ -19,9 +27,12 @@ usage() {
 usage: remove_worktree.sh <branch|path>
        remove_worktree.sh --stale
 
-Removes a clean registered worktree and deletes its local branch once the branch is merged:
-already an ancestor of origin/main, or pushed to origin with the remote branch gone and no
-local commits beyond the remote-tracking ref.
+Removes a clean registered worktree and deletes its local branch after it is done. The remote
+branch must be gone; an explicit <branch|path> also accepts a branch already merged into
+origin/main, while --stale requires pushed evidence (no local commits beyond the remote-tracking
+ref, or gh confirming a merged PR when the tracking ref has been pruned).
+
+Ignored files (for example .DS_Store, caches and .venv) are removed with the tree.
 
   <branch|path>  remove that worktree
   --stale        sweep all eligible clean worktrees, keeping dirty/unmerged ones and printing why
@@ -38,24 +49,28 @@ if [ $# -ne 1 ]; then
   exit 2
 fi
 MODE="$1"
+CALLER_PWD="$(pwd -P)"
 
 TOP="$(git rev-parse --show-toplevel 2>/dev/null || true)"
 if [ -z "$TOP" ]; then
   die "not inside a git repository"
 fi
-git_common_dir() {
-  git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null ||
-    git -C "$1" rev-parse --git-common-dir
+
+abs_common_dir() {
+  local dir="$1" common
+  common="$(git -C "$dir" rev-parse --path-format=absolute --git-common-dir 2>/dev/null ||
+    git -C "$dir" rev-parse --git-common-dir)"
+  case "$common" in
+    /*) printf '%s\n' "$common" ;;
+    *) printf '%s\n' "$(cd "$dir" && cd "$common" && pwd -P)" ;;
+  esac
 }
-GIT_COMMON="$(git_common_dir "$TOP")"
-case "$GIT_COMMON" in
-  /*) ;;
-  *) GIT_COMMON="$(cd "$TOP" && cd "$GIT_COMMON" && pwd -P)" ;;
-esac
+
+GIT_COMMON="$(abs_common_dir "$TOP")"
 MAIN_ROOT="$(dirname "$GIT_COMMON")"
 cd "$MAIN_ROOT"
 
-BASE_REF="${WORKTREE_BASE_REF:-origin/main}"
+BASE_REF="origin/main"
 if ! git rev-parse --verify --quiet "${BASE_REF}^{commit}" >/dev/null; then
   if git rev-parse --verify --quiet "main^{commit}" >/dev/null; then
     BASE_REF="main"
@@ -67,7 +82,9 @@ fi
 worktree_records() {
   git worktree list --porcelain | awk '
     function emit() {
-      if (path != "") printf "%s\t%s\t%s\n", path, branch, locked
+      if (path == "") return
+      if (branch == "") branch = "(detached)"
+      printf "%s\t%s\t%s\n", path, branch, locked
     }
     /^worktree / {
       emit()
@@ -79,18 +96,58 @@ worktree_records() {
       branch = substr($0, 8)
       sub(/^refs\/heads\//, "", branch)
     }
-    /^detached$/ { branch = "" }
+    /^detached$/ { branch = "(detached)" }
     /^locked/ { locked = 1 }
     END { emit() }
   '
 }
 
+is_dirty() {
+  local path="$1"
+  [ -n "$(git -C "$path" status --porcelain --untracked-files=normal 2>/dev/null || echo dirty)" ]
+}
+
+gh_pr_is_merged() {
+  local branch="$1" origin_url slug merged_count
+  command -v gh >/dev/null 2>&1 || return 1
+  origin_url="$(git remote get-url origin 2>/dev/null || true)"
+  slug=""
+  case "$origin_url" in
+    https://github.com/*|git@github.com:*)
+      slug="$(printf '%s' "$origin_url" |
+        sed -E -e 's#^[a-zA-Z+]+://[^/]+/##' -e 's#^[^/]+:##' -e 's#(\.git)$##')"
+      ;;
+  esac
+  if [ -n "$slug" ]; then
+    merged_count="$(gh pr list -R "$slug" --head "$branch" --state merged \
+      --json number --jq 'length' 2>/dev/null || true)"
+  else
+    merged_count="$(gh pr list --head "$branch" --state merged \
+      --json number --jq 'length' 2>/dev/null || true)"
+  fi
+  case "$merged_count" in
+    ''|*[!0-9]*) return 1 ;;
+  esac
+  [ "$merged_count" -gt 0 ]
+}
+
 check_branch_removable() {
   local branch="$1"
+  local allow_ancestry="${2:-0}"
   local tracking ahead remote_out remote_cfg merge_cfg
   REASON=""
 
-  if git merge-base --is-ancestor "refs/heads/$branch" "$BASE_REF" 2>/dev/null; then
+  if ! remote_out="$(git ls-remote --heads origin "$branch" 2>/dev/null)"; then
+    REASON="could not query origin for $branch (remote branch status unknown)"
+    return 1
+  fi
+  if [ -n "$remote_out" ]; then
+    REASON="remote branch origin/$branch still exists"
+    return 1
+  fi
+
+  if [ "$allow_ancestry" = "1" ] &&
+    git merge-base --is-ancestor "refs/heads/$branch" "$BASE_REF" 2>/dev/null; then
     return 0
   fi
 
@@ -103,7 +160,10 @@ check_branch_removable() {
 
   tracking="refs/remotes/origin/$branch"
   if ! git show-ref --verify --quiet "$tracking"; then
-    REASON="branch $branch has no local remote-tracking ref $tracking to prove no unpushed commits"
+    if gh_pr_is_merged "$branch"; then
+      return 0
+    fi
+    REASON="branch $branch has no local remote-tracking ref $tracking and no merged PR confirmed"
     return 1
   fi
 
@@ -112,21 +172,14 @@ check_branch_removable() {
     REASON="branch $branch has $ahead unpushed/unmerged commit(s) beyond $tracking"
     return 1
   fi
-
-  if ! remote_out="$(git ls-remote --heads origin "$branch" 2>/dev/null)"; then
-    REASON="could not query origin for $branch (remote branch status unknown)"
-    return 1
-  fi
-  if [ -n "$remote_out" ]; then
-    REASON="remote branch origin/$branch still exists"
-    return 1
-  fi
   return 0
 }
 
 remove_one() {
   local path="$1"
   local branch="$2"
+  # Only ignored files can remain after the dirty check; clear them so git can remove the tree.
+  git -C "$path" clean -fdX >/dev/null
   git worktree remove "$path"
   git branch -D "$branch" >/dev/null
   echo "removed worktree: $path (branch $branch)"
@@ -145,17 +198,17 @@ if [ "$MODE" = "--stale" ]; then
       kept=$((kept + 1))
       continue
     fi
-    if [ -z "$branch" ]; then
+    if [ "$branch" = "(detached)" ]; then
       echo "kept: $path (detached HEAD)"
       kept=$((kept + 1))
       continue
     fi
-    if [ -n "$(git -C "$path" status --porcelain --untracked-files=normal 2>/dev/null || echo dirty)" ]; then
+    if is_dirty "$path"; then
       echo "kept: $path (dirty)"
       kept=$((kept + 1))
       continue
     fi
-    if ! check_branch_removable "$branch"; then
+    if ! check_branch_removable "$branch" 0; then
       echo "kept: $path ($REASON)"
       kept=$((kept + 1))
       continue
@@ -163,7 +216,6 @@ if [ "$MODE" = "--stale" ]; then
     remove_one "$path" "$branch"
     removed=$((removed + 1))
   done < <(worktree_records)
-  git worktree prune
   if [ "$removed" -eq 0 ]; then
     echo "remove_worktree: no eligible stale worktrees (kept $kept)"
   else
@@ -172,40 +224,15 @@ if [ "$MODE" = "--stale" ]; then
   exit 0
 fi
 
-TARGET_PATH=""
-TARGET_BRANCH=""
-
-# A path argument must be a directory inside this same repository's worktree set.
-if [ -d "$MODE" ] && git -C "$MODE" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-  ARG_COMMON="$(git_common_dir "$MODE")"
-  case "$ARG_COMMON" in
-    /*) ;;
-    *) ARG_COMMON="$(cd "$MODE" && cd "$ARG_COMMON" && pwd -P)" ;;
-  esac
-  if [ "$ARG_COMMON" = "$GIT_COMMON" ]; then
-    TARGET_PATH="$(cd "$MODE" && pwd -P)"
-  fi
-fi
-if [ -z "$TARGET_PATH" ]; then
-  TARGET_BRANCH="$MODE"
-fi
-
 FOUND=0
 LOCKED=0
 FOUND_PATH=""
 FOUND_BRANCH=""
+
+# A branch argument wins over a same-named directory; otherwise treat it as a path.
 while IFS=$'\t' read -r path branch locked; do
   [ -n "$path" ] || continue
-  if [ -n "$TARGET_PATH" ]; then
-    candidate_path="$(cd "$path" 2>/dev/null && pwd -P || true)"
-    if [ "$candidate_path" = "$TARGET_PATH" ]; then
-      FOUND=1
-      LOCKED="$locked"
-      FOUND_PATH="$path"
-      FOUND_BRANCH="$branch"
-      break
-    fi
-  elif [ "$branch" = "$TARGET_BRANCH" ]; then
+  if [ "$branch" != "(detached)" ] && [ "$branch" = "$MODE" ]; then
     FOUND=1
     LOCKED="$locked"
     FOUND_PATH="$path"
@@ -213,6 +240,30 @@ while IFS=$'\t' read -r path branch locked; do
     break
   fi
 done < <(worktree_records)
+
+if [ "$FOUND" -ne 1 ]; then
+  case "$MODE" in
+    /*) CANDIDATE="$MODE" ;;
+    *) CANDIDATE="$CALLER_PWD/$MODE" ;;
+  esac
+  if [ -d "$CANDIDATE" ] && git -C "$CANDIDATE" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    ARG_COMMON="$(abs_common_dir "$CANDIDATE")"
+    if [ "$ARG_COMMON" = "$GIT_COMMON" ]; then
+      TARGET_PATH="$(cd "$CANDIDATE" && pwd -P)"
+      while IFS=$'\t' read -r path branch locked; do
+        [ -n "$path" ] || continue
+        candidate_path="$(cd "$path" 2>/dev/null && pwd -P || true)"
+        if [ "$candidate_path" = "$TARGET_PATH" ]; then
+          FOUND=1
+          LOCKED="$locked"
+          FOUND_PATH="$path"
+          FOUND_BRANCH="$branch"
+          break
+        fi
+      done < <(worktree_records)
+    fi
+  fi
+fi
 
 if [ "$FOUND" -ne 1 ]; then
   die "no registered worktree for '$MODE'"
@@ -223,15 +274,14 @@ fi
 if [ "$LOCKED" != "0" ]; then
   die "worktree is locked: $FOUND_PATH"
 fi
-if [ -z "$FOUND_BRANCH" ]; then
+if [ "$FOUND_BRANCH" = "(detached)" ]; then
   die "worktree is detached; refusing to remove without a branch: $FOUND_PATH"
 fi
-if [ -n "$(git -C "$FOUND_PATH" status --porcelain --untracked-files=normal 2>/dev/null || echo dirty)" ]; then
+if is_dirty "$FOUND_PATH"; then
   die "worktree is dirty (commit, stash or discard changes first): $FOUND_PATH"
 fi
-if ! check_branch_removable "$FOUND_BRANCH"; then
+if ! check_branch_removable "$FOUND_BRANCH" 1; then
   die "$REASON"
 fi
 
 remove_one "$FOUND_PATH" "$FOUND_BRANCH"
-git worktree prune

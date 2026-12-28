@@ -23,7 +23,7 @@ Put the issue number in the branch name (`exp/126-null-control`) so GitHub auto-
 
 ### Merge style
 
-Merge commits are allowed (we preserve commit SHAs as evidence anchors), squash is fine for small fixes. Head branches delete automatically on merge.
+Merge commits are allowed (we preserve commit SHAs as evidence anchors), squash is fine for small fixes. Head branches delete automatically on merge. Remote branch deletion does not remove a local worktree or its branch: after merge, remove it with `./scripts/remove_worktree.sh <branch|path>` (or sweep eligible trees with `--stale`).
 
 ## Setup
 

@@ -1,7 +1,7 @@
 # Development environment
 
-> **Status:** current as of 2026-11-10. Written after the #516/#526 session, where the gate was
-> real in CI and undefined locally.
+> **Status:** current as of 2026-12-27. Written after the #516/#526 session, where the gate was
+> real in CI and undefined locally; worktree removal added after the 2026-12-27 retro.
 
 This page carries the facts a handoff used to carry in a temp file: how to build an environment the
 lock describes, which checkout you are in, how to make a worktree that works, and how long the
@@ -112,11 +112,17 @@ remove them. Once the branch is merged, run from any checkout:
 ./scripts/remove_worktree.sh --stale         # sweep all eligible clean worktrees
 ```
 
-A worktree is eligible when it is clean (no tracked or untracked changes) and its branch is either
-already an ancestor of `origin/main`, or was pushed to `origin`, has no local commits beyond its
-remote-tracking ref, and its remote branch has been deleted. The script refuses the main worktree,
-locked or detached worktrees, dirty trees, branches with unpushed commits, and branches whose remote
-branch still exists; `--stale` prints why it kept each tree. Each checkout is ~856 MB (`results/`
+A worktree is eligible when it has no tracked or untracked non-ignored changes (ignored files such
+as `.DS_Store` and `.venv` are removed with the tree), its remote branch is gone, and its branch is
+either already an ancestor of `origin/main` (explicit `<branch|path>` removal only) or was pushed to
+`origin`, has no local commits beyond its remote-tracking ref, and its remote branch was deleted. If
+`git fetch --prune` removed the tracking ref after merge, the script asks `gh` whether a merged PR
+matches the branch. The remote-deleted evidence cannot distinguish a squash merge from a closed PR
+whose remote branch was deleted; both qualify. The script refuses the main worktree, locked or
+detached worktrees, dirty trees, branches with unpushed commits, and branches whose remote branch
+still exists; `--stale` sweeps only pushed/remote-deleted trees and prints why it kept each tree.
+
+A `du -sh` measurement on the 14 session worktrees on 2026-12-27 gave ~856 MB each (`results/`
 ~518 MB, `scripts/` ~214 MB, `data/` ~92 MB), plus any `.venv`; do not leave merged trees behind.
 
 ## 5. Pins

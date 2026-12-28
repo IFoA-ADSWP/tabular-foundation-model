@@ -17,11 +17,19 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = REPO_ROOT / "scripts" / "remove_worktree.sh"
 
 
+def _clean_env() -> dict[str, str]:
+    env = dict(os.environ)
+    for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"):
+        env.pop(name, None)
+    return env
+
+
 def git(cwd: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess:
     result = subprocess.run(
         ["git", "-C", str(cwd), *args],
         capture_output=True,
         text=True,
+        env=_clean_env(),
     )
     if check and result.returncode != 0:
         raise AssertionError(
@@ -30,12 +38,16 @@ def git(cwd: Path, *args: str, check: bool = True) -> subprocess.CompletedProces
     return result
 
 
-def run_script(repo: Path, *args: str) -> subprocess.CompletedProcess:
+def run_script(repo: Path, *args: str, path: str | None = None) -> subprocess.CompletedProcess:
+    env = _clean_env()
+    if path is not None:
+        env["PATH"] = path
     return subprocess.run(
         [str(SCRIPT), *args],
         cwd=repo,
         capture_output=True,
         text=True,
+        env=env,
     )
 
 
@@ -51,6 +63,7 @@ def repo(tmp_path: Path) -> tuple[Path, Path]:
     (root / "tests").mkdir()
     (root / "tests" / "conftest.py").write_text("# marker\n", encoding="utf-8")
     (root / "README.md").write_text("seed\n", encoding="utf-8")
+    (root / ".gitignore").write_text(".DS_Store\n", encoding="utf-8")
     git(root, "add", ".")
     git(root, "commit", "-m", "seed")
     git(root, "remote", "add", "origin", str(remote))
@@ -97,6 +110,85 @@ def test_removes_a_clean_worktree_after_its_remote_branch_is_deleted(repo, by):
     assert not path.exists()
     assert not branch_exists(root, branch)
     assert str(path) not in git(root, "worktree", "list", "--porcelain").stdout
+
+
+def test_removes_a_tree_carrying_ignored_macos_metadata(repo):
+    root, remote = repo
+    branch = "docs/macos"
+    path = add_pushed_worktree(root, remote, branch)
+    (path / ".DS_Store").write_text("finder metadata\n", encoding="utf-8")
+    (path / "tests" / ".DS_Store").write_text("nested metadata\n", encoding="utf-8")
+
+    result = run_script(root, branch)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert not path.exists()
+    assert not branch_exists(root, branch)
+
+
+def test_removes_a_locally_merged_branch_ancestor_when_named_explicitly(repo):
+    root, remote = repo
+    branch = "docs/local"
+    path = root.parent / f"{root.name}-worktrees" / branch.replace("/", "-")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    git(root, "worktree", "add", "-b", branch, str(path), "origin/main")
+    (path / "local.txt").write_text("local work\n", encoding="utf-8")
+    git(path, "add", ".")
+    git(path, "commit", "-m", "local work")
+    git(root, "merge", "--ff-only", branch)
+    git(root, "push", "origin", "main")
+
+    result = run_script(root, branch)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert not path.exists()
+    assert not branch_exists(root, branch)
+
+
+def test_stale_sweep_keeps_a_fresh_unstarted_unpushed_worktree(repo):
+    root, _remote = repo
+    branch = "docs/fresh"
+    path = root.parent / f"{root.name}-worktrees" / branch.replace("/", "-")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    git(root, "worktree", "add", "-b", branch, str(path), "origin/main")
+
+    result = run_script(root, "--stale")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert path.exists()
+    assert branch_exists(root, branch)
+    assert f"kept: {path}" in result.stdout
+
+
+def test_removes_when_tracking_ref_was_pruned_but_gh_confirms_a_merged_pr(repo, tmp_path):
+    root, remote = repo
+    branch = "docs/pruned"
+    path = add_pushed_worktree(root, remote, branch)
+    git(root, "update-ref", "-d", f"refs/remotes/origin/{branch}")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    gh = bin_dir / "gh"
+    gh.write_text("#!/bin/sh\necho 1\n", encoding="utf-8")
+    gh.chmod(0o755)
+
+    result = run_script(root, branch, path=f"{bin_dir}:{os.environ['PATH']}")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert not path.exists()
+    assert not branch_exists(root, branch)
+
+
+def test_refuses_a_detached_worktree(repo):
+    root, _remote = repo
+    path = root.parent / f"{root.name}-worktrees" / "detached"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    git(root, "worktree", "add", "--detach", str(path), "origin/main")
+
+    result = run_script(root, str(path))
+
+    assert result.returncode != 0
+    assert "detached" in (result.stdout + result.stderr).lower()
+    assert path.exists()
 
 
 def test_refuses_a_dirty_worktree(repo):
@@ -173,4 +265,5 @@ def test_stale_sweep_removes_only_eligible_worktrees(repo):
     assert not eligible_b.exists() and not branch_exists(root, "docs/b")
     assert live.exists() and branch_exists(root, "docs/live")
     assert dirty.exists() and branch_exists(root, "docs/dirty")
-    assert "kept" in result.stdout.lower() or "skip" in result.stdout.lower()
+    assert f"kept: {live} (remote branch origin/docs/live still exists)" in result.stdout
+    assert f"kept: {dirty} (dirty)" in result.stdout

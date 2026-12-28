@@ -4,33 +4,39 @@
 
 ## What
 
-The 2026-12-27 retro found 14 session worktrees left behind after squash merges: 22 registered
-trees and ~12 GB under `tabular-foundation-model-worktrees/`. `new_worktree.sh` only creates;
-`gh pr merge --delete-branch` cannot delete a branch checked out in a worktree; and the repo's
-worktree docs have no removal step.
+The 2026-12-27 retro found 14 session worktrees left behind after squash merges: a `git worktree
+list` showed 22 registered trees and `du -sh` measured ~12 GB under
+`tabular-foundation-model-worktrees/`. `new_worktree.sh` only creates; `gh pr merge --delete-branch`
+cannot delete a branch checked out in a worktree; and the repo's worktree docs have no removal
+step.
 
 - Add `scripts/remove_worktree.sh <branch|path>`: removes a clean registered worktree and its local
-  branch after the branch is merged — either already an ancestor of `origin/main`, or pushed
-  (`origin` upstream present), not ahead of its local remote-tracking ref, and its remote branch is
-  gone. It refuses dirty trees, the main worktree, locked/detached trees, branches with unpushed
-  commits and branches whose remote still exists.
-- Add `--stale`: sweep clean registered worktrees that pass the same safety checks. Detection uses
-  remote-branch deletion plus no unpushed commits, not ancestry, because squash merges leave the
-  branch outside `origin/main`'s history.
+  branch once the remote branch is gone and either the branch is already an ancestor of
+  `origin/main` (explicit removal only), or it was pushed (`origin` upstream present), has no local
+  commits beyond its remote-tracking ref, and its remote branch was deleted — with a `gh` merged-PR
+  fallback when the tracking ref was pruned. It refuses the main worktree, locked/detached trees,
+  tracked or untracked non-ignored changes, branches with unpushed commits and branches whose
+  remote still exists. Ignored files such as `.DS_Store` and `.venv` are removed with the tree.
+  The remote-deleted path cannot distinguish a squash merge from a closed PR whose branch was
+  deleted; both qualify.
+- Add `--stale`: sweep clean registered worktrees using only the pushed/remote-deleted evidence, not
+  ancestry — a fresh worktree at `origin/main` is clean and ancestral but has no work to sweep.
 - Add a cleanup reminder to `new_worktree.sh`'s output and document removal in
-  `docs/DEVELOPMENT_ENVIRONMENT.md`, `AGENTS.md` and `scripts/README.md`. The merge workflow ends
-  by deleting the session worktree.
+  `docs/DEVELOPMENT_ENVIRONMENT.md`, `AGENTS.md`, `CONTRIBUTING.md` and `scripts/README.md`. The
+  merge workflow ends by deleting the session worktree. Cross-repo resume/workload/global steering
+  lives outside this repository and is not part of this change.
 
 ## Why
 
-Unremoved worktrees hold a full checkout (~856 MB each: `results/` ~518 MB, `scripts/` ~214 MB,
-`data/` ~92 MB; a local `.venv` adds more) and accumulate silently. Cleanup is a completion
-criterion, not a memory exercise.
+A `du -sh` measurement on 2026-12-27 put each session checkout at ~856 MB (`results/` ~518 MB,
+`scripts/` ~214 MB, `data/` ~92 MB; a local `.venv` adds more), accumulating silently. Cleanup is a
+completion criterion, not a memory exercise.
 
 ## Verification
 
 - Tests at the CLI seam: `tests/test_remove_worktree.py` uses temporary git repositories and a bare
-  remote to pin removal by branch/path, refusal of dirty/main/locked/unpushed/remote-present
-  cases, and `--stale` selection (red before green).
+  remote to pin removal by branch/path, ignored-file cleanup, ancestry-only explicit removal,
+  refusal of dirty/main/locked/detached/unpushed/remote-present cases, pruned-tracking fallback and
+  `--stale` selection (red before green).
 - `shellcheck --severity=warning scripts/*.sh`, `ruff`, `doclinks`, `docstatus`, `evidence`,
   `./scripts/check.sh`.

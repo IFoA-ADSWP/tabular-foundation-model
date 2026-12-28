@@ -28,7 +28,7 @@ A harness-created worktree may arrive with an unrelated commit and almost no fil
 
 When the branch is merged, remove its worktree and local branch with
 `./scripts/remove_worktree.sh <branch|path>` (or sweep eligible trees with `--stale`). Each checkout
-is ~856 MB, so deleting the tree is part of done.
+was ~856 MB when measured with `du -sh` on 2026-12-27, so deleting the tree is part of done.
 
 ## Plans
 
