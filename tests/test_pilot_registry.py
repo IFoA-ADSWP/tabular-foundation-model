@@ -271,6 +271,39 @@ def test_the_run_manifest_names_the_preregistration(monkeypatch, tmp_path):
     assert captured["train_size"] == captured["test_size"] == 10000
 
 
+def test_duplicate_seeds_are_refused_without_an_experiment():
+    with pytest.raises(mod.InvocationError, match="more than once"):
+        resolve("--seeds", "42,42")
+
+
+def test_duplicate_seeds_are_refused_inside_a_declared_subset():
+    with pytest.raises(mod.InvocationError, match="more than once"):
+        resolve("--experiment", CELL, "--seeds", "331,331")
+
+
+def test_an_adhoc_multi_seed_manifest_carries_a_null_preregistration(monkeypatch, tmp_path):
+    """null means no declared experiment — an ad-hoc multi-seed run is not refused (#826)."""
+    import sys
+
+    captured = {}
+
+    def capture(manifest, output_dir):
+        captured.update(manifest)
+        raise SystemExit(0)
+
+    monkeypatch.setattr(mod, "write_run_manifest", capture)
+    monkeypatch.setattr(mod, "OUTPUT_DIR", tmp_path)
+    monkeypatch.setattr(sys, "argv", [
+        "run_pilot.py", "--dataset", "coil2000", "--seeds", "43,44",
+    ])
+
+    with pytest.raises(SystemExit):
+        mod.main()
+
+    assert captured["seeds"] == [43, 44]
+    assert captured["preregistration"] is None
+
+
 def test_a_reproduction_manifest_carries_a_null_preregistration(monkeypatch, tmp_path):
     """null is an absence, not a pass: a single-seed experiment declares no seed count."""
     import sys

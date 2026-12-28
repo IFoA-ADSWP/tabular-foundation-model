@@ -1,10 +1,11 @@
 # Task List
 
-A **curated subset** of GitHub issues — these 27 rows, not the full backlog (the tracker holds 355).
+A **curated subset** of GitHub issues — these 28 rows, not the full backlog (the tracker holds 355).
 Reconciled against the tracker on **2026-11-21**; update a row when its issue changes state.
 
 | Status | # | Title | Assignee |
 |--------|---|-------|----------|
+| 🔲 | #775 | Version-drift re-test: TabPFN v4 on the count and severity cells — **run complete 2026-12-13**, write-up in master report §25: v4 beats v3.5 and LightGBM on 60/60 folds of `freMTPL2freq`, `bemtl97_amount`, `spanish_motor_freq`, `spanish_motor_severity` (seeds 42/7/123); open until its pull request merges | — |
 | ✅ | #238 | Pilot runs take their experiment from the registry, not five sites in code — PR #316 | scotthawes |
 | ✅ | #264 | The registry declares the row-size axis the size sweep varies — PR #311 | scotthawes |
 | ✅ | #239 | A run records its declared and resolved model version, and flags a mismatch — PR #295 | scotthawes |

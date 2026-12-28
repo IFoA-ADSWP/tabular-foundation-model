@@ -16,6 +16,8 @@ against `mock_vastai.sh`, so nothing is provisioned and nothing is spent.
      looked for.
   3. The bootstrap's sealed-capture fast path emits and does NOT fit or reach the GPU check.
   4. A partial seal re-fits only the missing target.
+  5. A box already mid-emit is joined (merged and verified without rebooting); an idle box
+     still reboots.
 """
 
 from __future__ import annotations
@@ -83,6 +85,159 @@ def test_reemit_restores_the_captures_without_creating_or_fitting(tmp_path):
     assert "Rebooting instance 55500011." in combined, combined
 
 
+def test_reemit_joins_an_emission_already_in_progress(tmp_path):
+    """A box mid-pass is merged and verified, not rebooted back to chunk 1 (#703)."""
+    tree, ids = _target_tree(tmp_path)
+
+    state, result = _launch(
+        tmp_path,
+        "--fairtest", "reemit",
+        "--instance", "55500011",
+        "--poll-minutes", "1",
+        extra_env={
+            "MOCK_OUTPUT_TREE": str(tree),
+            "MOCK_PER_TARGET": "1",
+            "MOCK_MID_EMIT": "1",
+            "TFM_CHUNK_LINES": "3",
+            "TFM_CHUNK_PAUSE": "0",
+            "TFM_CHUNK_REPEAT": "1",
+            "TFM_CHUNK_PASSES": "1",
+            "REEMIT_POLL_SECONDS": "0",
+        },
+    )
+    combined = result.stdout + result.stderr
+
+    assert result.returncode == 0, combined
+    results = tmp_path / "repo" / "results"
+    assert sorted(path.name for path in results.iterdir()) == sorted(ids), combined
+    assert not (state / "reboot_attempts").exists(), combined
+    assert "Rebooting instance" not in combined, combined
+    assert "joining the emission already in progress" in combined, combined
+    assert (state / "destroyed.txt").read_text().strip() == "55500011", combined
+
+
+def test_join_keeps_the_sealed_count_after_the_markers_leave_the_window(tmp_path):
+    """Hard 1: EXPECTED comes from the pre-flight join, not a later poll re-reading the head."""
+    tree, ids = _target_tree(tmp_path)
+
+    state, result = _launch(
+        tmp_path,
+        "--fairtest", "reemit",
+        "--instance", "55500011",
+        "--poll-minutes", "1",
+        extra_env={
+            "MOCK_OUTPUT_TREE": str(tree),
+            "MOCK_PER_TARGET": "1",
+            "MOCK_MID_EMIT": "1",
+            "MOCK_JOIN_MARKERS_SCROLL": "1",
+            "MOCK_NO_HEARTBEATS": "1",
+            "TFM_CHUNK_LINES": "3",
+            "TFM_CHUNK_PAUSE": "0",
+            "TFM_CHUNK_REPEAT": "1",
+            "TFM_CHUNK_PASSES": "1",
+            "REEMIT_POLL_SECONDS": "0",
+        },
+    )
+    combined = result.stdout + result.stderr
+
+    assert result.returncode == 0, combined
+    results = tmp_path / "repo" / "results"
+    assert sorted(path.name for path in results.iterdir()) == sorted(ids), combined
+    assert not (state / "reboot_attempts").exists(), combined
+    assert "joining the emission already in progress" in combined, combined
+
+
+def test_join_detects_the_marker_at_the_head_of_a_large_window(tmp_path):
+    """Hard 2: a multi-megabyte block must not SIGPIPE the marker grep under pipefail."""
+    tree, ids = _target_tree(tmp_path)
+
+    state, result = _launch(
+        tmp_path,
+        "--fairtest", "reemit",
+        "--instance", "55500011",
+        "--poll-minutes", "1",
+        extra_env={
+            "MOCK_OUTPUT_TREE": str(tree),
+            "MOCK_PER_TARGET": "1",
+            "MOCK_MID_EMIT": "1",
+            "MOCK_NO_HEARTBEATS": "1",
+            "MOCK_LOG_PADDING_LINES": "400",
+            "TFM_CHUNK_LINES": "3",
+            "TFM_CHUNK_PAUSE": "0",
+            "TFM_CHUNK_REPEAT": "1",
+            "TFM_CHUNK_PASSES": "1",
+            "REEMIT_POLL_SECONDS": "0",
+        },
+    )
+    combined = result.stdout + result.stderr
+
+    assert result.returncode == 0, combined
+    results = tmp_path / "repo" / "results"
+    assert sorted(path.name for path in results.iterdir()) == sorted(ids), combined
+    assert not (state / "reboot_attempts").exists(), combined
+    assert "joining the emission already in progress" in combined, combined
+
+
+def test_join_finds_repeated_heartbeat_markers_when_the_header_scrolled_out(tmp_path):
+    """Hard 3: a deep mid-pass tail carries repeated markers, not the original head."""
+    tree, ids = _target_tree(tmp_path)
+
+    state, result = _launch(
+        tmp_path,
+        "--fairtest", "reemit",
+        "--instance", "55500011",
+        "--poll-minutes", "1",
+        extra_env={
+            "MOCK_OUTPUT_TREE": str(tree),
+            "MOCK_PER_TARGET": "1",
+            "MOCK_MID_EMIT": "1",
+            "MOCK_SCROLLED_HEAD": "1",
+            "TFM_CHUNK_LINES": "3",
+            "TFM_CHUNK_PAUSE": "0",
+            "TFM_CHUNK_REPEAT": "1",
+            "TFM_CHUNK_PASSES": "1",
+            "REEMIT_POLL_SECONDS": "0",
+        },
+    )
+    combined = result.stdout + result.stderr
+
+    assert result.returncode == 0, combined
+    results = tmp_path / "repo" / "results"
+    assert sorted(path.name for path in results.iterdir()) == sorted(ids), combined
+    assert not (state / "reboot_attempts").exists(), combined
+    assert "joining the emission already in progress" in combined, combined
+
+
+def test_reemit_reboots_an_idle_box_even_when_the_marker_is_visible(tmp_path):
+    """The marker alone is not enough: a frozen window is an idle box and still reboots."""
+    tree, ids = _target_tree(tmp_path)
+
+    state, result = _launch(
+        tmp_path,
+        "--fairtest", "reemit",
+        "--instance", "55500011",
+        "--poll-minutes", "1",
+        extra_env={
+            "MOCK_OUTPUT_TREE": str(tree),
+            "MOCK_PER_TARGET": "1",
+            "MOCK_EMIT_MARKERS": "1",
+            "TFM_CHUNK_LINES": "3",
+            "TFM_CHUNK_PAUSE": "0",
+            "TFM_CHUNK_REPEAT": "1",
+            "TFM_CHUNK_PASSES": "1",
+            "REEMIT_POLL_SECONDS": "0",
+        },
+    )
+    combined = result.stdout + result.stderr
+
+    assert result.returncode == 0, combined
+    results = tmp_path / "repo" / "results"
+    assert sorted(path.name for path in results.iterdir()) == sorted(ids), combined
+    assert (state / "reboot_attempts").read_text().strip() == "1", combined
+    assert "Rebooting instance 55500011." in combined, combined
+    assert "joining the emission already in progress" not in combined, combined
+
+
 def test_reemit_refuses_before_rebooting_when_the_box_sealed_nothing(tmp_path):
     """Refusing is free and names both things it looked for; the alternative is a paid re-fit."""
     tree, _ = _target_tree(tmp_path)
@@ -134,6 +289,8 @@ def test_reemit_proceeds_when_the_tail_has_chunks_but_no_emit_marker(tmp_path):
     assert result.returncode == 0, combined
     results = tmp_path / "repo" / "results"
     assert sorted(path.name for path in results.iterdir()) == sorted(ids), combined
+    assert (state / "reboot_attempts").read_text().strip() == "1", combined
+    assert "joining the emission already in progress" not in combined, combined
     assert (state / "destroyed.txt").read_text().strip() == "55500011", combined
 
 
@@ -491,6 +648,42 @@ def test_the_on_box_check_emits_every_sealed_capture(tmp_path):
     assert result.returncode == 0, combined
     assert combined.count("########## EMIT ") == 4, combined
     assert combined.count("EMITTED ") == 4, combined
+
+
+def test_the_on_box_reemit_repeats_markers_and_info_with_each_chunk(tmp_path):
+    """The box keeps the join marker in the tail while a long chunked emission scrolls."""
+    box = tmp_path / "box"
+    (box / "scripts" / "gpu_helpers").mkdir(parents=True)
+    for helper in ("reemit_on_box.sh", "emit_artifacts.sh", "fairtest_run_ids.py"):
+        target = box / "scripts" / "gpu_helpers" / helper
+        target.write_text((GH / helper).read_text())
+    for index in range(4):
+        run = box / "results" / f"20261112T09000{index}Z"
+        run.mkdir(parents=True)
+        (run / "capture.json").write_text(os.urandom(2000).hex())
+    env = {
+        **os.environ,
+        "TFM_CHUNK_LINES": "2",
+        "TFM_CHUNK_PAUSE": "0",
+        "TFM_CHUNK_REPEAT": "1",
+        "TFM_CHUNK_PASSES": "1",
+        "TFM_RUN_STAMP": "20261112T090000Z",
+        "TFM_FAIRTEST_TARGETS": "frequency_french frequency_spanish severity_french severity_spanish",
+    }
+    result = subprocess.run(
+        ["bash", "scripts/gpu_helpers/reemit_on_box.sh"],
+        env=env,
+        cwd=str(box),
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    combined = result.stdout + result.stderr
+
+    assert result.returncode == 0, combined
+    assert combined.count("########## REEMIT: 4 sealed capture(s)") > 1, combined
+    assert combined.count("########## EMIT ") > 4, combined
+    assert combined.count("__ARTIFACTS_INFO__") > 4, combined
 
 
 def test_the_on_box_check_ignores_captures_from_another_stamp(tmp_path):

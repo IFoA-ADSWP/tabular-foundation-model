@@ -15,6 +15,7 @@ and the [epoch ladder result](experiments/pilot2-phase2/EPOCH_LADDER_RESULT.md).
 | --- | --- |
 | **The outcome** — did fine-tuning help, and by how much? | [FINETUNING_PHASE2_OUTCOME.md](experiments/pilot2-phase2/FINETUNING_PHASE2_OUTCOME.md) — the canonical statement of what Phase 2 found |
 | **What the paper reports** — what was run, on what, and what each target decided | [FINETUNING_RESULTS_MATRIX.md](shared/FINETUNING_RESULTS_MATRIX.md) — the paper-facing matrix of targets, seeds, rows, arms and verdicts |
+| **How the programme evolved** — what landed when, across the repositories and at conferences | [CONTRIBUTIONS_TIMELINE.md](CONTRIBUTIONS_TIMELINE.md) — dated research milestones, releases, paper packages and conference talks across the ADSWP TFM programme |
 | **Which data, and what is wrong with it?** | [DATASET_REVIEW.md](shared/DATASET_REVIEW.md) — every dataset by task, its target, provenance, licence and quality flags |
 | **To see the pictures** — what a finding looks like | [figures/README.md](figures/README.md) — every committed figure with the claim it carries, its evidence and the command that regenerates it |
 | **To check a number** — where does this figure come from? | [EVIDENCE_MAP.md](EVIDENCE_MAP.md) — which tree holds what, and what a citation must have |
@@ -132,6 +133,14 @@ The report-level index is `docs/REPORT_REGISTRY.md` and is deliberately not rest
 | `shared/levers_assessment.md` | Technical | Scripts/v3 | Scoping: fine-tuning, HPO, ensembling (no new runs, 2026-08-04) |
 | `shared/autofit_usage.md` | Technical | Both | When to use the Autofit plugin, and what it must not be used for |
 | `experiments/frontier-benchmark/class_imbalance_analysis_summary.md` | Technical | Notebook | Imbalance effects; null result confirmed by master §11 |
+
+## Research notes (proposed)
+
+| Doc | Audience | Status | Purpose |
+| --- | --- | --- | --- |
+| `shared/explainability_governance_empirical_research.md` | Technical + decision-makers | Proposed (PR #782) | Candidate empirical studies on explainability and governance for insurance TFMs |
+| `shared/explainability_layer_methods_and_evaluation.md` | Technical | Proposed (#783) | Methods, evaluation matrix and reference design for an explainability layer |
+| `shared/explainability_layer_insurance_assurance.md` | Actuary + technical | Proposed (#783) | Sufficiency criteria, obligation→artefact→test map, report schema and acceptance protocol |
 
 ## Design specs (proposed → implemented trail)
 

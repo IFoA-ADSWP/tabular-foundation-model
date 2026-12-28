@@ -76,7 +76,8 @@ for _id in $run_ids; do
     # The same transport and the same chunk knobs as the normal per-target emit: the launcher's
     # collector merges by payload id and sequence number, and a re-emit must be indistinguishable
     # from the first emission to it.
-    if ! PAYLOAD_ID="$_id" TFM_CHUNK_LINES="${TFM_CHUNK_LINES:-1500}" \
+    if ! PAYLOAD_ID="$_id" TFM_REEMIT_SEALED="$sealed" TFM_REEMIT_STAMP="$stamp" \
+            TFM_CHUNK_LINES="${TFM_CHUNK_LINES:-1500}" \
             TFM_CHUNK_PAUSE="${TFM_CHUNK_PAUSE:-20}" \
             TFM_CHUNK_REPEAT="${TFM_CHUNK_REPEAT:-2}" TFM_CHUNK_PASSES="${TFM_CHUNK_PASSES:-2}" \
             bash scripts/gpu_helpers/emit_artifacts.sh "results/$_id"; then
