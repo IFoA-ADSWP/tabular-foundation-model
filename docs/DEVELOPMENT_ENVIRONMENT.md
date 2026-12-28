@@ -83,7 +83,7 @@ averaged; budget from a run on the machine you are on.
 CI is eight checks, not one; a change that passes pytest can still fail the rest. A missing tool
 exits non-zero rather than skipping.
 
-## 4. Create a worktree
+## 4. Create and remove a worktree
 
 ```bash
 ./scripts/new_worktree.sh feat/531-some-work          # from origin/main
@@ -100,6 +100,24 @@ rather than creating a second copy.
 
 If you create one with the harness `worktree_create` tool instead, treat its output as untrusted:
 reset to `origin/main` and check for `tests/conftest.py` before the first edit.
+
+### Remove the worktree when done
+
+Squash merges do not make the branch an ancestor of `origin/main`, and `gh pr merge --delete-branch`
+cannot delete a branch checked out in a worktree, so the local tree and branch remain unless you
+remove them. Once the branch is merged, run from any checkout:
+
+```bash
+./scripts/remove_worktree.sh <branch|path>   # remove one clean merged worktree and its branch
+./scripts/remove_worktree.sh --stale         # sweep all eligible clean worktrees
+```
+
+A worktree is eligible when it is clean (no tracked or untracked changes) and its branch is either
+already an ancestor of `origin/main`, or was pushed to `origin`, has no local commits beyond its
+remote-tracking ref, and its remote branch has been deleted. The script refuses the main worktree,
+locked or detached worktrees, dirty trees, branches with unpushed commits, and branches whose remote
+branch still exists; `--stale` prints why it kept each tree. Each checkout is ~856 MB (`results/`
+~518 MB, `scripts/` ~214 MB, `data/` ~92 MB), plus any `.venv`; do not leave merged trees behind.
 
 ## 5. Pins
 
