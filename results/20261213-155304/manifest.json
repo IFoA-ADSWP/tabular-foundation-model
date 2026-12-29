@@ -1,0 +1,79 @@
+{
+  "run_id": "20261213-155304",
+  "utc": "2026-12-13T15:53:04Z",
+  "git_sha": "98a8cb0e55ce7effcc71dc7f2e3c54da0218c50c",
+  "seed": 7,
+  "experiment_id": null,
+  "row_size": "full",
+  "model_version": "v4_default",
+  "model_version_declared": null,
+  "model_version_mismatch": null,
+  "model_version_scope": "resolved and used for every fresh fit; a reused sweep row is attested by its recorded model_version, which must match the experiment's declaration before reuse (#233)",
+  "pr_auc_mode": false,
+  "power": {
+    "bemtl97_amount": {
+      "reused": [],
+      "fresh": [
+        "ols",
+        "poissonglm",
+        "tweedieglm",
+        "rf",
+        "cat",
+        "lgbm",
+        "xgb",
+        "tabpfn"
+      ]
+    },
+    "freMTPL2freq": {
+      "reused": [],
+      "fresh": [
+        "ols",
+        "poissonglm",
+        "tweedieglm",
+        "rf",
+        "cat",
+        "lgbm",
+        "xgb",
+        "tabpfn"
+      ]
+    },
+    "spanish_motor_freq": {
+      "reused": [],
+      "fresh": [
+        "ols",
+        "poissonglm",
+        "tweedieglm",
+        "rf",
+        "cat",
+        "lgbm",
+        "xgb",
+        "tabpfn"
+      ]
+    },
+    "spanish_motor_severity": {
+      "reused": [],
+      "fresh": [
+        "ols",
+        "poissonglm",
+        "tweedieglm",
+        "rf",
+        "cat",
+        "lgbm",
+        "xgb",
+        "tabpfn"
+      ]
+    }
+  },
+  "argv": [
+    "scripts/eval/insurance_benchmark_v1/run_frontier_benchmark.py",
+    "--regression",
+    "--save-predictions",
+    "--seed",
+    "7",
+    "freMTPL2freq",
+    "bemtl97_amount",
+    "spanish_motor_freq",
+    "spanish_motor_severity"
+  ],
+  "note": null
+}

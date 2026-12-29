@@ -203,3 +203,12 @@ any better, and a weaker one that failed would not be a finding.
 **Seeds and rows.** The same 66 seeds (42–107), the same 2,000-row working set, the same folds. Five
 seeds produced a four-fold error once already, and repeating that here would make the comparison
 unreadable.
+
+## Amendment — verification wording corrected (2026-12-27, #825)
+
+The original Verification bullet claimed tests for a monotone-or-flat ladder, a write-once record
+and no leakage in the repaired-vs-raw split. Those exact tests were never written: the committed
+suite covers the ladder's shape and additive-signal recovery, the reproduction and its failure
+control, train-only fitting of the engineered log-odds and authored premium summary, the verdict
+branches, and the seed/flag plumbing (`tests/test_d5_eudirectlapse.py`). The original bullet is left
+above as the claim that was made; this note records the gap.

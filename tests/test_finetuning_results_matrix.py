@@ -177,10 +177,25 @@ def test_the_matrix_states_the_registered_arms(all_rows):
     for row in all_rows:
         expected = (
             {0.0, 30.0}
-            if row.block in ("targets", "row-scale")
+            if row.block in ("targets", "row-scale", "row-ladder")
             else {0.0, 3.0, 10.0, 30.0}
         )
         assert {float(part) for part in row.epochs.split(",")} == expected, row.dataset
+
+
+def test_the_row_ladder_reproduces_the_674_verdict(all_rows):
+    """#674 is the owner: 2k no gain, 5k gain arrives, 10k plateau."""
+    rows = {row.train_rows: row for row in all_rows if row.block == "row-ladder"}
+    assert set(rows) == {"2,000", "5,000", "10,000"}
+    expected = {
+        "2,000": ("-0.0000", "0.0027", "12/28", "no gain"),
+        "5,000": ("+0.0046", "0.0029", "25/28", "gain arrives"),
+        "10,000": ("+0.0035", "0.0021", "28/28", "gain; plateau"),
+    }
+    for budget, (gap, sd, positive, reading) in expected.items():
+        row = rows[budget]
+        assert (row.estimate, row.sd, row.positive, row.decision) == (gap, sd, positive, reading)
+        assert row.seeds == "28 (55–82)" and row.metric == "ROC AUC (Brier veto)"
 
 
 def test_spanish_lapse_row_matches_its_owner(all_rows):
@@ -196,7 +211,7 @@ def test_spanish_lapse_row_matches_its_owner(all_rows):
 
 def test_the_ladder_is_outside_the_ledger(all_rows):
     ladder_ids = {"20261121T153848Z", "20261121T232424Z"}
-    assert {row.block for row in all_rows} == {"targets", "ladder", "row-scale"}
+    assert {row.block for row in all_rows} == {"targets", "ladder", "row-scale", "row-ladder"}
     assert not ladder_ids & {entry["run_id"] for entry in _ledger()}
     ledger_doc = LEDGER_DOC.read_text(encoding="utf-8")
     assert "Not exhaustive" in ledger_doc
@@ -215,5 +230,5 @@ def test_the_csv_carries_the_same_rows(all_rows):
     with CSV.open(newline="", encoding="utf-8") as handle:
         rows = list(csv.DictReader(handle))
     assert len(rows) == len(all_rows)
-    assert {row["block"] for row in rows} == {"targets", "ladder", "row-scale"}
+    assert {row["block"] for row in rows} == {"targets", "ladder", "row-scale", "row-ladder"}
     assert all(row["model_version"] == "v3_default" for row in rows)

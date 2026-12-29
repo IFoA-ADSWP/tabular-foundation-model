@@ -1,0 +1,412 @@
+{
+  "utc": "2026-12-13T12:16:10Z",
+  "git_commit": "98a8cb0e55ce7effcc71dc7f2e3c54da0218c50c",
+  "git_branch": "feat/v4-drift-retest",
+  "python": "3.12.0",
+  "interpreter": "/Users/mako/Desktop/ADSWP/zero-inflation/tabular-foundation-model/.venv-v4/bin/python",
+  "packages": {
+    "tabpfn-client": "0.11.4",
+    "scikit-learn": "1.9.0",
+    "lightgbm": "4.7.0",
+    "catboost": "1.2.10",
+    "xgboost": "2.1.4",
+    "numpy": "1.26.4",
+    "pandas": "2.3.3"
+  },
+  "model_paths": [
+    "v3.5_default",
+    "v4_default"
+  ],
+  "model_paths_listed_by_client": true,
+  "seed": 123,
+  "split": "KFold(5, shuffle=True, random_state=123)",
+  "api_usage_before": "Currently, you have used 0 of the allowed limit of 180000000 credits. The limit will reset at 2027-01-01 00:00:00 UTC.",
+  "quotes": [
+    {
+      "dataset": "freMTPL2freq",
+      "task": "regression",
+      "rows": 678013,
+      "features": 10,
+      "model_path": "v3.5_default",
+      "model_version": "v3.5",
+      "fold_shapes": [
+        [
+          542410,
+          135603
+        ],
+        [
+          542410,
+          135603
+        ],
+        [
+          542410,
+          135603
+        ],
+        [
+          542411,
+          135602
+        ],
+        [
+          542411,
+          135602
+        ]
+      ],
+      "per_fold": [
+        907857,
+        907857,
+        907857,
+        907857,
+        907857
+      ],
+      "total": 4539285,
+      "pricing_version": "quota_v3",
+      "inputs": {
+        "train_rows": 542411,
+        "raw_columns": 10,
+        "test_rows": 135602,
+        "model_version": "v3.5",
+        "operation": "predict",
+        "n_estimators": 8,
+        "thinking_effort": null
+      }
+    },
+    {
+      "dataset": "freMTPL2freq",
+      "task": "regression",
+      "rows": 678013,
+      "features": 10,
+      "model_path": "v4_default",
+      "model_version": "v4",
+      "fold_shapes": [
+        [
+          542410,
+          135603
+        ],
+        [
+          542410,
+          135603
+        ],
+        [
+          542410,
+          135603
+        ],
+        [
+          542411,
+          135602
+        ],
+        [
+          542411,
+          135602
+        ]
+      ],
+      "per_fold": [
+        907857,
+        907857,
+        907857,
+        907857,
+        907857
+      ],
+      "total": 4539285,
+      "pricing_version": "tabpfn_v4_2026_11",
+      "inputs": {
+        "train_rows": 542411,
+        "raw_columns": 10,
+        "test_rows": 135602,
+        "model_version": "v4",
+        "operation": "predict",
+        "n_estimators": 4,
+        "thinking_effort": null
+      }
+    },
+    {
+      "dataset": "bemtl97_amount",
+      "task": "regression",
+      "rows": 163212,
+      "features": 10,
+      "model_path": "v3.5_default",
+      "model_version": "v3.5",
+      "fold_shapes": [
+        [
+          130569,
+          32643
+        ],
+        [
+          130569,
+          32643
+        ],
+        [
+          130570,
+          32642
+        ],
+        [
+          130570,
+          32642
+        ],
+        [
+          130570,
+          32642
+        ]
+      ],
+      "per_fold": [
+        59318,
+        59318,
+        59318,
+        59318,
+        59318
+      ],
+      "total": 296590,
+      "pricing_version": "quota_v3",
+      "inputs": {
+        "train_rows": 130570,
+        "raw_columns": 10,
+        "test_rows": 32642,
+        "model_version": "v3.5",
+        "operation": "predict",
+        "n_estimators": 8,
+        "thinking_effort": null
+      }
+    },
+    {
+      "dataset": "bemtl97_amount",
+      "task": "regression",
+      "rows": 163212,
+      "features": 10,
+      "model_path": "v4_default",
+      "model_version": "v4",
+      "fold_shapes": [
+        [
+          130569,
+          32643
+        ],
+        [
+          130569,
+          32643
+        ],
+        [
+          130570,
+          32642
+        ],
+        [
+          130570,
+          32642
+        ],
+        [
+          130570,
+          32642
+        ]
+      ],
+      "per_fold": [
+        59318,
+        59318,
+        59318,
+        59318,
+        59318
+      ],
+      "total": 296590,
+      "pricing_version": "tabpfn_v4_2026_11",
+      "inputs": {
+        "train_rows": 130570,
+        "raw_columns": 10,
+        "test_rows": 32642,
+        "model_version": "v4",
+        "operation": "predict",
+        "n_estimators": 4,
+        "thinking_effort": null
+      }
+    },
+    {
+      "dataset": "spanish_motor_freq",
+      "task": "regression",
+      "rows": 53502,
+      "features": 20,
+      "model_path": "v3.5_default",
+      "model_version": "v3.5",
+      "fold_shapes": [
+        [
+          42801,
+          10701
+        ],
+        [
+          42801,
+          10701
+        ],
+        [
+          42802,
+          10700
+        ],
+        [
+          42802,
+          10700
+        ],
+        [
+          42802,
+          10700
+        ]
+      ],
+      "per_fold": [
+        12370,
+        12370,
+        12370,
+        12370,
+        12370
+      ],
+      "total": 61850,
+      "pricing_version": "quota_v3",
+      "inputs": {
+        "train_rows": 42802,
+        "raw_columns": 20,
+        "test_rows": 10700,
+        "model_version": "v3.5",
+        "operation": "predict",
+        "n_estimators": 8,
+        "thinking_effort": null
+      }
+    },
+    {
+      "dataset": "spanish_motor_freq",
+      "task": "regression",
+      "rows": 53502,
+      "features": 20,
+      "model_path": "v4_default",
+      "model_version": "v4",
+      "fold_shapes": [
+        [
+          42801,
+          10701
+        ],
+        [
+          42801,
+          10701
+        ],
+        [
+          42802,
+          10700
+        ],
+        [
+          42802,
+          10700
+        ],
+        [
+          42802,
+          10700
+        ]
+      ],
+      "per_fold": [
+        12370,
+        12370,
+        12370,
+        12370,
+        12370
+      ],
+      "total": 61850,
+      "pricing_version": "tabpfn_v4_2026_11",
+      "inputs": {
+        "train_rows": 42802,
+        "raw_columns": 20,
+        "test_rows": 10700,
+        "model_version": "v4",
+        "operation": "predict",
+        "n_estimators": 4,
+        "thinking_effort": null
+      }
+    },
+    {
+      "dataset": "spanish_motor_severity",
+      "task": "regression",
+      "rows": 53502,
+      "features": 20,
+      "model_path": "v3.5_default",
+      "model_version": "v3.5",
+      "fold_shapes": [
+        [
+          42801,
+          10701
+        ],
+        [
+          42801,
+          10701
+        ],
+        [
+          42802,
+          10700
+        ],
+        [
+          42802,
+          10700
+        ],
+        [
+          42802,
+          10700
+        ]
+      ],
+      "per_fold": [
+        12370,
+        12370,
+        12370,
+        12370,
+        12370
+      ],
+      "total": 61850,
+      "pricing_version": "quota_v3",
+      "inputs": {
+        "train_rows": 42802,
+        "raw_columns": 20,
+        "test_rows": 10700,
+        "model_version": "v3.5",
+        "operation": "predict",
+        "n_estimators": 8,
+        "thinking_effort": null
+      }
+    },
+    {
+      "dataset": "spanish_motor_severity",
+      "task": "regression",
+      "rows": 53502,
+      "features": 20,
+      "model_path": "v4_default",
+      "model_version": "v4",
+      "fold_shapes": [
+        [
+          42801,
+          10701
+        ],
+        [
+          42801,
+          10701
+        ],
+        [
+          42802,
+          10700
+        ],
+        [
+          42802,
+          10700
+        ],
+        [
+          42802,
+          10700
+        ]
+      ],
+      "per_fold": [
+        12370,
+        12370,
+        12370,
+        12370,
+        12370
+      ],
+      "total": 61850,
+      "pricing_version": "tabpfn_v4_2026_11",
+      "inputs": {
+        "train_rows": 42802,
+        "raw_columns": 20,
+        "test_rows": 10700,
+        "model_version": "v4",
+        "operation": "predict",
+        "n_estimators": 4,
+        "thinking_effort": null
+      }
+    }
+  ],
+  "total_quoted": 9919150,
+  "note": "estimate_cost sends row and column counts only: no data uploaded, no quota used. A quote does not guarantee model access; no model was fitted."
+}

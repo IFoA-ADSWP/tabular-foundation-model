@@ -27,7 +27,8 @@ route. This page is the index of the tree itself.
 | `run_fair_test.py` | The regressor fair test — four pre-registered frequency/severity targets, policy-grouped folds, capture v4. `--smoke` proves the wiring on CPU and is never a result to quote. Rents nothing by itself. |
 | `check.sh` | **The single definition of this repository's checks.** `./scripts/check.sh` runs all eight; `./scripts/check.sh ruff` runs one. CI calls this script per job rather than restating a command. |
 | `bootstrap_dev.sh` | Builds `.venv` from `requirements.lock` and asserts the pins (#530). The canonical first command. |
-| `new_worktree.sh` | Creates a worktree that actually contains the repository, and removes its own leftovers if the check fails. |
+| `new_worktree.sh` | Creates a worktree that actually contains the repository, and removes its own leftovers if the check fails. Prints the matching removal command. |
+| `remove_worktree.sh` | Removes a clean done worktree and deletes its local branch; `--stale` sweeps eligible pushed/remote-deleted trees. Refuses main, locked, detached, dirty, unpushed and live-remote cases; a `gh` fallback for pruned tracking refs checks the merged PR head SHA. Ignored files such as `.DS_Store` and `.venv` go with the tree. |
 | `check_citations.py` | A bare run id in `docs/` must resolve to `results/<id>/capture.json` with hashes. Run as `./scripts/check.sh citation`. |
 | `check_doc_links.py` | Every reference under `docs/` resolves. `plans/` and `archive/` are citations and are skipped. |
 | `check_doc_status.py` | Every report in the three tiers states what it is in its first fifteen lines; also enforces the findings registry's shape. |
@@ -98,6 +99,8 @@ python3 scripts/eval/zero_inflation/run_sweep.py --alpha 1.0 --models tabpfn_hur
 | `eval/zero_inflation/run_sweep.py` | Sweep π₀ × 10 seeds for one NB2 dispersion `--alpha`: Poisson/ZIP/ZINB GLMs, the hurdle GLMs, and TabPFN (raw, log1p, two-stage) on mean-matched zero-inflated counts. `--models` picks which to fill in; `--pilot`, `--n-seeds`, `--pi0-grid`, `--n-train`, `--n-test` shrink the grid. Resumable; writes `results.csv` and `results_hurdle.csv` under `results/alpha_<alpha>/` (TabPFN models use API credits) |
 | `eval/zero_inflation/check_reproducible.py` | Redraws the cells of `--seeds` (default 0) for `--alpha`, refits `poisson_glm`, and compares with the committed `results.csv`: data-only columns exactly, fit metrics to `--rtol` (default 1e-6). Exit 1 on any mismatch; no API key, no credits |
 | `eval/zero_inflation/hurdle.py` | The hurdle arithmetic shared by the GLM and TabPFN hurdles (numpy only; tested by `tests/test_zero_inflation_hurdle.py`) |
+| `eval/zero_inflation/hurdle_verdict.py` | The #662 analysis: the drift precondition, the frozen bar (`tabpfn_hurdle` − `tabpfn`, 98.33% t-intervals over 10 seeds) and the verdict it implies, then the contrasts the plan reports alongside. Reads only the committed CSVs; no API key, no credits |
+| `eval/zero_inflation/make_hurdle_chart.py` | The #662 result note's chart (NLL gap to ZINB-GLM against π₀, single- and two-stage TabPFN, one panel per α) → `eval/zero_inflation/figures/hurdle_gap_by_alpha.png`, with `hurdle_manifest.json` recording the commit and per-file checksums. The September `manifest.json` is left alone |
 | `eval/zero_inflation/analyze.py` | Per-α diagnostic plots into `results/alpha_<alpha>/` (`--alpha`) |
 | `eval/zero_inflation/make_report_charts.py` | The report's four charts → `eval/zero_inflation/figures/`, with `manifest.json` recording the producing commit and per-file checksums |
 

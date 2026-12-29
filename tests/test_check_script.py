@@ -26,20 +26,24 @@ SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "check.sh"
 MINIMAL_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
 
 
-def run(args, path=None, cwd=None, extra_env=None):
+def run(args, path=None, cwd=None, extra_env=None, script=None):
     env = dict(os.environ)
     # `all` includes the evidence check. Defaulting its base to HEAD keeps these tests
     # independent of whichever refs the ambient checkout happens to have, and clearing the
     # override keeps them independent of the caller's environment -- otherwise a gate run with
-    # EVIDENCE_CHANGE_OK=1 makes the tests that assert refusal silently pass instead.
+    # EVIDENCE_CHANGE_OK=1 makes the tests that assert refusal silently pass instead. The
+    # dispatch tests also run in the real checkout, so default EVIDENCE_PENDING=staged keeps
+    # them off the developer's dirty outputs/results tree; tests of the default worktree mode
+    # pass EVIDENCE_PENDING=worktree explicitly.
     env.setdefault("EVIDENCE_BASE", "HEAD")
     env.pop("EVIDENCE_CHANGE_OK", None)
+    env["EVIDENCE_PENDING"] = "staged"
     if path is not None:
         env["PATH"] = path
     if extra_env:
         env.update(extra_env)
     return subprocess.run(
-        [str(SCRIPT), *args], capture_output=True, text=True, env=env, cwd=cwd
+        [str(script or SCRIPT), *args], capture_output=True, text=True, env=env, cwd=cwd
     )
 
 
@@ -114,14 +118,45 @@ def test_failing_shellcheck_fails_the_check(tmp_path):
     assert result.returncode == 1, result.stdout + result.stderr
 
 
+def no_venv_repo(tmp_path):
+    """A throwaway git repo holding a copy of check.sh and no `.venv` (#780).
+
+    Appending `.venv/bin` to PATH means a bootstrapped checkout can no longer
+    exhibit a missing venv tool, so honest absence is tested on the no-venv
+    clone the acceptance names, not by hiding tools from PATH alone.
+    """
+    repo = tmp_path / "repo"
+    scripts = repo / "scripts"
+    scripts.mkdir(parents=True)
+    copied = scripts / "check.sh"
+    shutil.copy(SCRIPT, copied)
+    copied.chmod(copied.stat().st_mode | stat.S_IEXEC | stat.S_IXGRP | stat.S_IXOTH)
+    subprocess.run(["git", "-C", str(repo), "init", "-q", "-b", "main"], check=True)
+    # HEAD must exist: the evidence check reports a missing base as failure (1),
+    # which would outrank the missing-tool exit (3) this repo exists to test.
+    subprocess.run(
+        ["git", "-C", str(repo), "config", "user.email", "test@example.com"], check=True
+    )
+    subprocess.run(
+        ["git", "-C", str(repo), "config", "user.name", "test"], check=True
+    )
+    subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True)
+    subprocess.run(
+        ["git", "-C", str(repo), "commit", "-q", "-m", "base"], check=True
+    )
+    return repo, copied
+
+
 # ---- honest absence: a missing tool is never a silent pass -----------------
 
 
 def test_missing_tool_is_named_and_not_a_pass(tmp_path):
-    result = run(["ruff"], path=str(toolchain(tmp_path)))
+    repo, script = no_venv_repo(tmp_path)
+    result = run(["ruff"], path=str(toolchain(tmp_path)), cwd=repo, script=script)
     assert result.returncode == 3
     assert "ruff" in result.stderr
     assert "not installed" in result.stderr
+    assert "bootstrap_dev.sh" in result.stderr
 
 
 # ---- all: every check runs, and any failure decides the result --------------
@@ -154,10 +189,11 @@ def test_all_runs_every_check_even_after_a_failure(tmp_path):
 
 def test_all_runs_every_check_when_a_tool_is_missing(tmp_path):
     """A missing ruff must not hide pytest and shellcheck behind it."""
+    repo, script = no_venv_repo(tmp_path)
     bin_dir = toolchain(tmp_path)
     shim(bin_dir, "pytest", 0, body='echo "pytest ran"')
     shim(bin_dir, "shellcheck", 0, body='echo "shellcheck ran"')
-    result = run([], path=str(bin_dir))
+    result = run([], path=str(bin_dir), cwd=repo, script=script)
     assert result.returncode == 3, result.stdout + result.stderr
     assert "pytest ran" in result.stdout
     assert "shellcheck ran" in result.stdout
@@ -166,10 +202,11 @@ def test_all_runs_every_check_when_a_tool_is_missing(tmp_path):
 
 def test_all_reports_failure_ahead_of_a_missing_tool(tmp_path):
     """A real failure is more useful than the absence of another tool."""
+    repo, script = no_venv_repo(tmp_path)
     bin_dir = toolchain(tmp_path)
     shim(bin_dir, "pytest", 1)
     shim(bin_dir, "shellcheck", 0)
-    result = run([], path=str(bin_dir))
+    result = run([], path=str(bin_dir), cwd=repo, script=script)
     assert result.returncode == 1, result.stdout + result.stderr
 
 
@@ -236,6 +273,55 @@ def test_evidence_sees_a_staged_change_that_is_not_committed(tmp_path):
     assert result.returncode == 1, result.stdout + result.stderr
 
 
+def test_evidence_worktree_mode_sees_an_unstaged_change(tmp_path):
+    repo, _ = evidence_repo(tmp_path)
+    (repo / "outputs" / "meta.json").write_text('{"unstaged": true}\n')
+
+    result = run(
+        ["evidence"], path=str(toolchain(tmp_path)), cwd=repo,
+        extra_env={"EVIDENCE_BASE": "origin/main", "EVIDENCE_PENDING": "worktree"},
+    )
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "meta.json" in result.stderr
+
+
+def test_evidence_staged_mode_ignores_an_unstaged_worktree_change(tmp_path):
+    """The pre-commit hook judges the index, not unrelated dirty files already in the tree."""
+    repo, _ = evidence_repo(tmp_path)
+    (repo / "outputs" / "meta.json").write_text('{"unstaged": true}\n')
+
+    result = run(
+        ["evidence"], path=str(toolchain(tmp_path)), cwd=repo,
+        extra_env={"EVIDENCE_BASE": "origin/main", "EVIDENCE_PENDING": "staged"},
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "unchanged" in result.stdout
+
+
+def test_evidence_staged_mode_sees_a_staged_change(tmp_path):
+    repo, git = evidence_repo(tmp_path)
+    (repo / "outputs" / "meta.json").write_text('{"staged": true}\n')
+    git("add", "-A")
+
+    result = run(
+        ["evidence"], path=str(toolchain(tmp_path)), cwd=repo,
+        extra_env={"EVIDENCE_BASE": "origin/main", "EVIDENCE_PENDING": "staged"},
+    )
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "meta.json" in result.stderr
+
+
+def test_evidence_rejects_an_unknown_pending_mode(tmp_path):
+    repo, _ = evidence_repo(tmp_path)
+
+    result = run(
+        ["evidence"], path=str(toolchain(tmp_path)), cwd=repo,
+        extra_env={"EVIDENCE_BASE": "origin/main", "EVIDENCE_PENDING": "elsewhere"},
+    )
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "EVIDENCE_PENDING" in result.stderr
+
+
 def test_evidence_allows_a_deliberate_change_when_named(tmp_path):
     repo, git = evidence_repo(tmp_path)
     (repo / "outputs" / "meta.json").write_text('{"changed": true}\n')
@@ -247,6 +333,95 @@ def test_evidence_allows_a_deliberate_change_when_named(tmp_path):
         extra_env={"EVIDENCE_BASE": "origin/main", "EVIDENCE_CHANGE_OK": "1"},
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+HOOK = Path(__file__).resolve().parents[1] / "scripts" / "git-hooks" / "pre-commit.local"
+
+
+def test_hook_skips_a_check_the_stale_branchs_check_sh_does_not_know(tmp_path):
+    """#548: exit 2 (usage) from the branch's own check.sh is a skip, named, not a refusal."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    scripts = repo / "scripts"
+    scripts.mkdir()
+    # A stale check.sh: ruff and evidence exist, citation does not (exit 2, usage).
+    stale = scripts / "check.sh"
+    stale.write_text(
+        '#!/bin/sh\ncase "${1:-}" in\n'
+        "  ruff|evidence) exit 0 ;;\n"
+        '  *) echo "usage: check.sh [ruff|evidence]" >&2; exit 2 ;;\n'
+        "esac\n"
+    )
+    stale.chmod(stale.stat().st_mode | stat.S_IEXEC)
+
+    def git(*args):
+        return subprocess.run(
+            ["git", "-C", str(repo), *args], capture_output=True, text=True, check=True
+        )
+
+    git("init", "-q", "-b", "main")
+    git("config", "user.email", "test@example.com")
+    git("config", "user.name", "test")
+    (repo / "file.txt").write_text("base\n")
+    git("add", "-A")
+    git("commit", "-q", "-m", "base")
+    hook = repo / ".git" / "hooks" / "pre-commit"
+    shutil.copy(HOOK, hook)
+    hook.chmod(hook.stat().st_mode | stat.S_IEXEC)
+    (repo / "file.txt").write_text("unrelated change\n")
+    git("add", "file.txt")
+    result = subprocess.run(
+        ["git", "-C", str(repo), "commit", "-m", "unrelated"],
+        capture_output=True,
+        text=True,
+        env=dict(os.environ),
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "skipped 'citation'" in result.stdout + result.stderr
+
+
+def _merging_repo(tmp_path):
+    """A feature branch mid-merge of origin/main, which added an outputs/ file (#548)."""
+    repo, git = evidence_repo(tmp_path)
+    git("checkout", "-q", "main")
+    (repo / "outputs" / "meta.json").write_text('{"merged": true}\n')
+    git("add", "-A")
+    git("commit", "-q", "-m", "main adds evidence")
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+    git("checkout", "-q", "feature")
+    git("merge", "--no-commit", "origin/main")
+    return repo, git
+
+
+def test_evidence_staged_ignores_the_merge_itself(tmp_path):
+    repo, _git = _merging_repo(tmp_path)
+    result = run(
+        ["evidence"],
+        path=str(toolchain(tmp_path)),
+        cwd=repo,
+        extra_env={
+            "EVIDENCE_BASE": "origin/main",
+            "EVIDENCE_PENDING": "staged",
+        },
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "unchanged" in result.stdout
+
+
+def test_evidence_staged_still_refuses_a_genuine_change_mid_merge(tmp_path):
+    repo, git = _merging_repo(tmp_path)
+    (repo / "outputs" / "meta.json").write_text('{"tampered": true}\n')
+    git("add", "outputs/meta.json")
+    result = run(
+        ["evidence"],
+        path=str(toolchain(tmp_path)),
+        cwd=repo,
+        extra_env={
+            "EVIDENCE_BASE": "origin/main",
+            "EVIDENCE_PENDING": "staged",
+        },
+    )
+    assert result.returncode == 1, result.stdout + result.stderr
 
 
 def test_evidence_reports_a_missing_base_as_a_failure(tmp_path):

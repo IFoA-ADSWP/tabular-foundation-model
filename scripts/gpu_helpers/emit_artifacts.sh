@@ -179,6 +179,12 @@ for part in "$SPLIT_DIR"/part-*; do
     pass=0
     while [ "$pass" -lt "$CHUNK_REPEAT" ]; do
         pass=$((pass + 1))
+        if [ -n "${TFM_REEMIT_SEALED:-}" ]; then
+            # Keep the join markers and declaration in the tail while a long emission scrolls.
+            echo "########## REEMIT: ${TFM_REEMIT_SEALED} sealed capture(s) for launch ${TFM_REEMIT_STAMP:-} -- no fit ##########"
+            echo "########## EMIT ${PAYLOAD_ID:-} (${PAYLOAD_ID:-}) ##########"
+            echo "$INFO"
+        fi
         echo "$marker"
         sed 's/^/__ART__/' "$part"
         echo "__ART_CHUNK_END__"

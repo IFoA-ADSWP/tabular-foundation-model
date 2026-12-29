@@ -1,9 +1,9 @@
 # TabPFN vs GBDT Baselines on Insurance Datasets, and Domain Fine-Tuning Effectiveness
 
-> **Status:** current as of 2026-11-15 — the master report, §§1–24.
+> **Status:** current as of 2026-12-13 — the master report, §§1–25.
 
 Technical research report — engineering/data-science audience.
-Branch: `feat/tabarena-benchmark`. Date: 2026-08-01. Updated: 2026-08-02 (§11, §12, §13, §14); 2026-08-03 (§14.6 norauto first extension, §14.7 v1-suite extension, §14.8 regression Phase 2); 2026-08-07 (§14.13 finality test — tuned/engineered classical baselines; §14.14 count/frequency classification reframe — issue #67); 2026-11-15 (§17–§24 — the v3.5 drift re-tests, both leak fixes, the v3.5 size sweep and the four frontier wins, issues #186/#216/#222).
+Branch: `feat/tabarena-benchmark`. Date: 2026-08-01. Updated: 2026-08-02 (§11, §12, §13, §14); 2026-08-03 (§14.6 norauto first extension, §14.7 v1-suite extension, §14.8 regression Phase 2); 2026-08-07 (§14.13 finality test — tuned/engineered classical baselines; §14.14 count/frequency classification reframe — issue #67); 2026-11-15 (§17–§24 — the v3.5 drift re-tests, both leak fixes, the v3.5 size sweep and the four frontier wins, issues #186/#216/#222); 2026-12-13 (§25 — the v4 drift re-test on the count and severity cells, issue #775).
 
 ## Results digest (12 datasets)
 
@@ -37,6 +37,11 @@ still best.
 ‡ bemtl97_amount: this row was computed with a target leak (`nclaims`, §6, issue #216).
 Superseded by the clean re-run in §22: TabPFN v3 2.0466 vs LightGBM 1.9954 RMSE (+2.6%,
 not +50%), and no model is much better than predicting the mean.
+
+*2026-12-13 (#775):* the digest's rows are v3 numbers. On `v4_default`, TabPFN beats LightGBM
+on every fold of three seeds for `freMTPL2freq`, `bemtl97_amount`, `spanish_motor_freq` and
+`spanish_motor_severity` (§25). The other eight datasets have not run on v4, so the digest is not
+restated on v4.
 
 ## 1. Objective
 
@@ -227,6 +232,10 @@ dropped nothing. Every `bemtl97_amount` number in §4, §12.1, §14.8 and §16 i
    evidence base is 8 tasks.
 6. **Severity regressions may need transforms** (log/Tweedie-family modeling); default
    TabPFN made no such assumption, while GBDTs and GLMs benefited from harness-level setup.
+7. **The nine-Method baseline set understates the linear floor** (added 2026-12-27, inventory
+   #626): categoricals enter as integer codes (§17.5) and exposure is taken raw (§19.4, §19.6),
+   so the "GLM family" is not the strongest classical specification. An exposure-aware GLM is
+   the documented exception on `norauto` (§19.4); read the adoption rule with that qualification.
 
 ## 8. Recommendation (engineering-facing)
 
@@ -949,6 +958,11 @@ still goes to Linear (wins all 5 folds). Combined leaderboard (2×5-fold lapse +
 2-fold premium): TabPFN elo 1099.0 > GBM 983.5 > LR 917.6 — TabPFN's lead is
 carried by the premium RMSE task (19.07 vs 26.34 vs 81.84) plus Spanish lapse.
 
+> **Superseded for `eudirectlapse` (2026-12-27, inventory #626, claim 1.1):** the v3
+> `eudirectlapse` loss in this table (TabArena harness) did not reproduce in the frontier harness —
+> see §17.3. Do not cite the `eudirectlapse` row as a current result. The Spanish lapse row is
+> unaffected.
+
 **Spanish severity frontier** (`data/raw/spanish_motor_severity.csv`: last
 policy-year per ID, 53,502 rows × 20 features, target log1p(Cost_claims_year) in
 place — bemtl97_amount precedent; N_claims_year excluded as a sibling target:
@@ -1121,6 +1135,11 @@ regularized/unregularized linear models are effectively identical on every datas
 
 ### 14.11.3 Regime verdicts per dataset
 
+> **Version note (2026-12-27, inventory #626):** these are v3 verdicts. On v3.5, §18 replaces the
+> `ausprivauto0405` calibration result (the linear-family exception no longer holds), §19 replaces
+> `norauto` (the LightGBM loss reverses; an exposure-aware GLM edges both versions, §19.4), and §20
+> replaces `bemtl97` (the LightGBM loss reverses, no exposure caveat). Cite §18–§20 for current claims.
+
 Rule (regime_characterization.md §1, applied to the canonical protocol): GLM gap
 ≥ ~2.5% log loss (best-GLM-vs-best-score, the regime-doc definition) **or** Δ AUC vs
 best GLM ≥ ~0.05 ⇒ thin-signal/TabPFN-win; gap ≤ ~2% ⇒ GLM-captured. Note the AUC leg
@@ -1172,6 +1191,9 @@ already strongest.
   vs the GLM family — it also clears the GBDTs on the three fresh datasets (bemtl16
   0.9560 vs lgbm 0.9552; norauto 0.7016 vs lgbm 0.6971; ausprivauto0405 0.6622 vs lgbm
   0.6425) and on bemtl97 (0.6224 vs lgbm 0.6169).
+  *(Scope note, 2026-12-27, §19.4: "all 9 methods" is the harness set; on `norauto` an
+  exposure-aware GLM outside it edges TabPFN on AUC — do not carry this bullet as "over GLMs"
+  unqualified.)*
 - **ausprivauto0405's DOMINATED verdict is retracted** (§14.11.3): calibration tie
   (+0.0008, ~1.5 SE) + suite-best AUC. The log-loss-only picture over-stated the
   defeat: "GLM beats 10M-param TabPFN outright" (§14.7) is now "indistinguishable on
@@ -1198,6 +1220,10 @@ already strongest.
   the calibration claim gains two small paired-significant exceptions
   (ausprivauto0405 log loss and Brier vs the linear family, bemtl97 Brier vs lgbm —
   ~1e-4 margins, ranking metrics untouched).
+  *(Update 2026-12-27, inventory #626: "at worst a tie" covers only the nine harness Methods at
+  default settings. Against tuned baselines it has two small paired-significant exceptions (§14.13);
+  on `ausprivauto0405` it is overturned on v3.5 (§18.3). State it as "never worse among the nine
+  harness Methods; two documented exceptions, and overturned on `ausprivauto0405`".)*
 
 ### 14.11.5 Files & reproducibility
 
@@ -1322,6 +1348,12 @@ Artifacts: `frontier_pr_auc_results.csv`,
 `frontier_pr_auc_summary.csv`, `analyze_pr_auc.py`, 6 extended canonical CSVs + 6
 seed-run CSVs/plots.
 
+> **Scope note (2026-12-27, inventory #626):** the AUC/PR-AUC "#1 on all 6" is among the nine
+> harness Methods; on `norauto` an exposure-aware GLM edges TabPFN on AUC (§19.4). The lift count is
+> updated by the clean `bemtl16` re-run (§21.4): the leaked row is replaced by lift rank 1/9 there,
+> so the count is **5/6 rank 1** derived from §14.12.3's five remaining rows plus §21.4 (the old 4/6
+> counted the leaked `bemtl16` row).
+
 ## 14.13 Finality test — tuned/feature-engineered classical baselines on the canonical folds (2026-08-07)
 
 The last standing baseline threat to the default-config verdict — §7.1's "as could
@@ -1379,6 +1411,11 @@ p=0.077). The §14.12 lift10 caveat is unchanged: lgbm still beats TabPFN on bem
 *(bemtl16 superseded: computed with a target leak; on clean data TabPFN leads lgbm on
 lift, §21.)*
 
+> **Version and scope note (2026-12-27, inventory #626):** this is the v3 table; on v3.5 the
+> `ausprivauto0405` calibration result is replaced by §18 (the linear-family exception does not hold)
+> and the `norauto`/`bemtl97` LightGBM losses reverse (§19, §20). For the `norauto` AUC lead, an
+> exposure-aware GLM outside the 14 tested models edges TabPFN (§19.4) — scope it to the harness set.
+
 ### 14.13.3 Calibration — two small documented exceptions
 
 - **log_loss (new):** on ausprivauto0405 the entire linear family beats TabPFN:
@@ -1393,6 +1430,10 @@ lift, §21.)*
 - Both exceptions are calibration-axis only (majority-class bulk, per the §14.11.4
   imbalance-artifact reading) — the ranking metrics are untouched on the same
   datasets.
+
+> **Superseded on v3.5 (2026-12-27, inventory #626):** these are v3 exceptions. On v3.5 the
+> `ausprivauto0405` calibration exception does not hold (§18.3); the `norauto` and `bemtl97`
+> LightGBM log-loss/Brier losses reverse (§19.2–§19.3, §20.3). Cite §18–§20 for current results.
 
 ### 14.13.4 Tuning-effectiveness honesty note + TabFM closure
 
@@ -1420,6 +1461,12 @@ documented exceptions — ausprivauto0405 log loss and Brier vs the linear famil
 on the calibration axis. Artifacts: `frontier_tuned_baseline_summary.csv`,
 `frontier_tuned_baseline_results.csv`, `run_tuned_baselines.py`, `run_tabfm.py`
 (written, never executed), `analyze_tuned_baselines.py`.
+
+> **Update (2026-12-27, inventory #626):** "never worse" is scoped to the nine harness Methods;
+> the two exceptions above are documented, and the `ausprivauto0405` one is overturned on v3.5
+> (§18.3). `bemtl97`'s exception also reverses on v3.5 (§20.3). The "#1 of 14 on AUC and PR-AUC"
+> ranking claim is scoped to those 14 tested models: an exposure-aware GLM outside the set edges
+> TabPFN on `norauto` AUC (§19.4).
 
 ## 14.14 Count/frequency targets reframed as classification — issue #67 (2026-08-07)
 
@@ -2293,6 +2340,8 @@ forces fresh fits for every method, so none of the numbers here come from the sw
 Today's fresh v3 also reproduces the sweep-reused value (0.342789 vs 0.342787), so for v3
 the reuse was harmless. The sweep's 1k and 5k cells are not re-run on v3.5 here; the
 "8/9 size-sweep cells won" claim (§13.2) is still a v3 statement.
+*(2026-12-27 update, §23.2–§23.4: the size sweep was re-run on v3.5 — 9/9 cells won — and §23.4
+closed the cross-version reuse path; the sentence above is historical.)*
 
 - 163,212 rows, 10 features: `coverage` (3 levels), `sex`, `fuel`, `use` (categorical);
   `expo` (exposure), `ageph`, `bm`, `power`, `agec`, `fleet` (numeric); 11.2% positive.
@@ -2352,6 +2401,7 @@ Today's v3 against the committed August v3 on the seed-42 folds: log loss 0.3427
   rises from v3 to v3.5 on every seed (p = 0.004–0.04).
 - **Size sweep not refreshed** (§20.1): the frontier numbers here are fresh fits, but the
   1k/5k cells behind the "8/9 cells won" claim are still v3.
+  *(2026-12-27 update, §23.2–§23.4: refreshed on v3.5 — 9/9 cells won; the reuse path is closed.)*
 
 ### 20.7 Cost
 
@@ -2623,10 +2673,16 @@ LightGBM by 0.0289 (0/5).
 
 Evidence: `results/20261008-135230/` (v3), `results/20261008-135747/` (v3.5);
 `scripts/eval/insurance_benchmark_v1/predictions/bemtl97_amount__seed42__v3_default.npz` and
-`scripts/eval/insurance_benchmark_v1/predictions/bemtl97_amount__seed42__v3.5_default.npz`,
+`scripts/eval/insurance_benchmark_v1/predictions/bemtl97_amount__seed42__v3.5_default__client-0.6.0.npz`,
 each with a manifest carrying `predictions_sha256` and the drop list; the leaky Tier 1
 predictions, renamed with the `__nclaims-leak` suffix;
 `scripts/eval/insurance_benchmark_v1/version_retest_bemtl97_amount.csv`.
+
+*2026-12-08 (#775) — evidence pointer.* The v3.5 file above was renamed from
+`…__v3.5_default.npz` before the v4 re-test, which writes a fresh `tabpfn-client` 0.11.4 v3.5 arm
+under that name. Its contents and stored hash are unchanged, and the v3.5 stores of
+`freMTPL2freq`, `spanish_motor_freq` and `spanish_motor_severity` (§16) carry the same
+`__client-0.6.0` suffix. No number in §16 or §22 changes.
 
 ## 23. Addendum — size sweep on v3.5: TabPFN wins 9/9 cells (issue #186, 2026-10-08)
 
@@ -2855,6 +2911,180 @@ manifests, for the four datasets;
 `scripts/eval/insurance_benchmark_v1/version_retest_ausprivauto0405_vehvalue.csv`;
 `scripts/eval/insurance_benchmark_v1/analyze_version_retest.py`;
 `scripts/eval/insurance_benchmark_v1/analyze_regression_retest.py`.
+
+*2026-12-13 (#775) — §24.5's second bullet predates #232.* Regression folds now follow `--seed`
+(`KFold(5, shuffle=True, random_state=seed)`), so a second seed is a different split. §25 runs
+three. Nothing in §24 changes.
+
+## 25. Addendum — TabPFN v4 on the count and severity cells: every loss becomes a win (issue #775, 2026-12-13)
+
+Prior Labs released TabPFN-4 on 2026-12-02, hosted only. That fires the second trigger of §15.1.
+This section re-tests the four regression cells where TabPFN still lost or tied at v3.5 (the #718
+capture audit): `freMTPL2freq`, `bemtl97_amount`, `spanish_motor_severity` (losses) and
+`spanish_motor_freq` (a tie). The classification tier is out of scope: every v3.5 gap there is
+below 1% (#654). The plan is `docs/plans/v4-drift-retest.md`.
+
+### 25.1 Design
+
+- §24.1's design: `run_frontier_benchmark.py --regression --save-predictions --seed <s>` on the
+  four datasets, once with `TABPFN_MODEL_PATH=v3.5_default` and once with `v4_default`, both arms
+  fresh and on the same day. **Seeds 42, 7 and 123**, each a different split (§24.5 note), so 12
+  paired dataset × seed comparisons of 5 folds each.
+- **Same day, paired, model-only.** In every pair the test folds and `y_true` are identical, and
+  every non-TabPFN method's predictions are bit-identical between the two arms
+  (`analyze_regression_retest.py`'s integrity check, all 12 pairs).
+- Run on 2026-12-13, 12:16–18:48 UTC, at commit `98a8cb0` (the runner unmodified), in an
+  isolated environment outside `requirements.lock`: `tabpfn-client` 0.11.4, Python 3.12,
+  `scikit-learn` 1.9.0, `lightgbm` 4.7.0, `catboost` 1.2.10, `xgboost` 2.1.4, `numpy` 1.26.4,
+  `pandas` 2.3.3. Versions and `estimate_cost` quotes were recorded before any fit, one record
+  per seed, by `preflight_version_retest.py`.
+- **Each model as shipped.** The server-default ensembles differ: 8 estimators for v3.5, 4 for v4
+  (recorded in each quote's `inputs.n_estimators`). The owner chose to keep both defaults rather
+  than match them. This compares the two products, not two architectures at equal ensemble size.
+- **Datasets with unverified licences ran as documented unknowns**, by owner decision:
+  `spanish_motor_freq` and `spanish_motor_severity` (#737), and `bemtl97_amount` (`data/README.md`).
+  Their licences are still unverified. The results stand as measurements, but they inherit that
+  status.
+- Analysis, with no API calls:
+  `analyze_regression_retest.py <ds> --versions v3.5_default v4_default --seed <s>`. Paired t over
+  the 5 folds (df=4, two-sided).
+
+### 25.2 Results — mean over 5 folds, three seeds
+
+Lower is better. LightGBM is the best non-TabPFN method in all 12 runs. "Folds" counts the folds
+where the first-named model is better.
+
+| Dataset | Metric | Seed | TabPFN v3.5 | **TabPFN v4** | LightGBM | v4 − v3.5 (p, folds) | v4 − LightGBM (p, folds) | v3.5 − LightGBM (p) |
+| --- | --- | ---: | ---: | ---: | ---: | --- | --- | --- |
+| freMTPL2freq | Poisson dev. | 42 | 0.29719 | **0.28385** | 0.29113 | −0.01334 (<0.0001, 5/5) | −0.00728 (<0.0001, 5/5) | +0.00605 (0.0004) |
+| | | 7 | 0.29685 | **0.28371** | 0.29082 | −0.01314 (<0.0001, 5/5) | −0.00711 (<0.0001, 5/5) | +0.00604 (0.0002) |
+| | | 123 | 0.29698 | **0.28351** | 0.29077 | −0.01347 (<0.0001, 5/5) | −0.00725 (<0.0001, 5/5) | +0.00622 (0.0007) |
+| bemtl97_amount | RMSE | 42 | 2.02430 | **1.99267** | 1.99545 | −0.03163 (<0.0001, 5/5) | −0.00278 (0.0004, 5/5) | +0.02885 (<0.0001) |
+| | | 7 | 2.02482 | **1.99291** | 1.99583 | −0.03191 (<0.0001, 5/5) | −0.00292 (0.0022, 5/5) | +0.02899 (<0.0001) |
+| | | 123 | 2.02504 | **1.99277** | 1.99547 | −0.03227 (<0.0001, 5/5) | −0.00270 (0.0017, 5/5) | +0.02957 (<0.0001) |
+| spanish_motor_severity | RMSE | 42 | 1.85992 | **1.82615** | 1.83719 | −0.03377 (<0.0001, 5/5) | −0.01104 (0.0002, 5/5) | +0.02273 (0.0005) |
+| | | 7 | 1.86115 | **1.82510** | 1.83542 | −0.03605 (<0.0001, 5/5) | −0.01032 (0.0029, 5/5) | +0.02573 (0.0004) |
+| | | 123 | 1.85988 | **1.82521** | 1.83653 | −0.03467 (<0.0001, 5/5) | −0.01132 (<0.0001, 5/5) | +0.02335 (<0.0001) |
+| spanish_motor_freq | Poisson dev. | 42 | 0.90052 | **0.83978** | 0.89157 | −0.06073 (0.0002, 5/5) | −0.05179 (0.031, 5/5) | +0.00894 (0.58) |
+| | | 7 | 0.90449 | **0.83959** | 0.90030 | −0.06490 (<0.0001, 5/5) | −0.06071 (0.036, 5/5) | +0.00419 (0.85) |
+| | | 123 | 0.90181 | **0.84035** | 0.90464 | −0.06146 (<0.0001, 5/5) | −0.06429 (0.0022, 5/5) | −0.00283 (0.81) |
+
+- **v4 beats v3.5 on all 60 folds**, and beats LightGBM on all 60 folds.
+- **Three paired-significant losses become paired-significant wins at every seed**:
+  `freMTPL2freq`, `bemtl97_amount` and `spanish_motor_severity`. The v3.5 losses reproduce at
+  every seed, so these are not artefacts of one split.
+- **`spanish_motor_freq` moves from a tie to a win.** v3.5 is not separable from LightGBM at any
+  seed (p ≥ 0.58). v4 wins every fold, but with 5 folds the per-seed p-values are the weakest in
+  the table (0.002–0.036), because the per-fold differences vary widely on this dataset.
+- **The `bemtl97_amount` win is small**: 0.0027–0.0029 RMSE, about 0.14%, on a target where no
+  model is much better than the mean (§22.4). It is consistent across all 15 folds, not large.
+- **Frontier.** v4 TabPFN is on the parsimony frontier in all 12 runs. v3.5 is off it for
+  `freMTPL2freq`, `bemtl97_amount` and `spanish_motor_severity` at every seed, and on it for
+  `spanish_motor_freq`, as in §16.3.
+
+### 25.3 MAE moves the other way — the level of the predictions
+
+v4 is better than v3.5 on RMSE and deviance but **worse on MAE, on all four datasets and every
+fold**. Both arms request the client's default `output_type="mean"`, so this is the model's
+behaviour, not a setting. The mean prediction, pooled over the 5 test folds (seed 42; the other
+seeds agree to the second decimal), explains it:
+
+| Dataset | Observed mean | TabPFN v3.5 | TabPFN v4 | LightGBM | MAE v3.5 / v4 / LightGBM |
+| --- | ---: | ---: | ---: | ---: | --- |
+| freMTPL2freq | 0.0532 | 0.0319 | 0.0402 | 0.0532 | 0.0789 / 0.0838 / 0.0970 |
+| bemtl97_amount | 0.693 | 0.361 | 0.725 | 0.693 | 0.959 / 1.229 / 1.205 |
+| spanish_motor_freq | 0.209 | 0.113 | 0.173 | 0.209 | 0.277 / 0.308 / 0.339 |
+| spanish_motor_severity | 0.648 | 0.370 | 0.649 | 0.648 | 0.891 / 1.076 / 1.078 |
+
+- **v3.5's predictions are biased low by 40–48%** on all four targets, the zero-inflated
+  behaviour §22.4 found on `bemtl97_amount`. On a target that is mostly zeros, predictions pulled
+  towards zero give a low MAE and a high RMSE or deviance.
+- **v4 removes most of that bias.** On the two severity targets its mean prediction is within 5%
+  of the observed mean. On the two frequency targets the bias falls from about 40% to about 20%.
+  The level moves towards the mean, so MAE rises and RMSE and deviance fall.
+- **Ranking improves slightly as well.** The mean per-fold Spearman correlation with `y_true` rises
+  from v3.5 to v4 in all 12 runs, by 0.0015–0.009. v3.5 already ranked better than LightGBM in all
+  12 runs (§22.4 found this for `bemtl97_amount`). So v3.5's losses were mostly level, not
+  ranking, and v4's gain is mostly the level.
+- On MAE, v4 still beats LightGBM on the two frequency targets, is level with it on
+  `spanish_motor_severity`, and is worse on `bemtl97_amount` (+0.024–0.027, 0/5 folds at every
+  seed). Cite §25 for RMSE and deviance. For an MAE-scored use, v3.5's low-biased predictions
+  score better, and that is a property of the metric, not a better model.
+
+### 25.4 Reproduction — v3.5 has moved since September
+
+The committed v3.5 stores (`…__seed42__v3.5_default__client-0.6.0.npz`, renamed before the run)
+let today's seed-42 v3.5 arm be checked against §16 and §22:
+
+| Dataset | Committed v3.5 (client 0.6.0) | Today's v3.5 (client 0.11.4) | Difference |
+| --- | ---: | ---: | ---: |
+| freMTPL2freq (2026-09-16, §16) | 0.30125 | 0.29719 | −0.00407 |
+| spanish_motor_freq (2026-09-16, §16) | 0.90310 | 0.90052 | −0.00259 |
+| spanish_motor_severity (2026-09-16, §16) | 1.86068 | 1.85992 | −0.00076 |
+| bemtl97_amount (2026-10-08, §22) | 2.02430 | 2.02430 | 0.00000 |
+
+- **Folds, `y_true` and every baseline reproduce exactly.** The LightGBM predictions match the
+  committed ones to 0 on all four datasets, so the data and the harness are unchanged.
+- **`bemtl97_amount` reproduces** (largest per-row difference 1.7e-4). **The other three do not**:
+  their per-row predictions correlate at 0.992–0.998 with the September ones, and every mean
+  improves.
+- **The cause is not identified.** Two things changed between September and today: the
+  server-side `v3.5_default` alias and the client (0.6.0 → 0.11.4). The pattern fits a change
+  between 2026-09-16 and 2026-10-08, because the dataset captured on 10-08 reproduces and the three
+  captured on 09-16 do not. This re-test cannot separate the two.
+- **No v3.5 verdict changes.** v3.5 still loses `freMTPL2freq` and `spanish_motor_severity` and
+  ties `spanish_motor_freq`. But §16.2's v3.5 means for those three datasets are not reproducible
+  today: the `freMTPL2freq` gap to LightGBM is +0.0060 today against +0.0101 in §16. This is why
+  §25 compares only same-day arms; the September numbers enter no comparison above.
+
+### 25.5 Caveats
+
+- **v4 is hosted only.** Open weights are announced for 2027. `v4_default` is a server alias like
+  `v3.5_default`, and §25.4 shows such an alias can move under a fixed name. These numbers are
+  pinned to `v4_default` as served on 2026-12-13.
+- **Four datasets, not the verdict.** Eight of the twelve frontier datasets have not run on v4. The
+  "off the frontier" count in §8 and §16.3 is a v3/v3.5 count. Do not restate it with these four
+  cells moved, since that would mix model versions in one claim (`docs/MODEL_VERSIONS.md`). The
+  adoption guidance (§15.3 step 5) is not re-derived here.
+- **One transient network failure.** During seed 123's v3.5 arm the connection dropped on
+  `freMTPL2freq` fold 3. The client re-polled the same prediction until it returned (34 minutes
+  instead of 13.5). Nothing was refitted, and the arm's cost equals its quote.
+- **Unverified licences** (§25.1) and **unmatched ensembles** (§25.1).
+
+### 25.6 Cost
+
+29,757,450 credits, exactly the `estimate_cost` quote: 9,919,150 per seed, 4,959,575 per arm. The
+two versions price identically on these shapes, under different pricing labels (`quota_v3` for
+v3.5, `tabpfn_v4_2026_11` for v4). Per dataset and arm: `freMTPL2freq` 4,539,285,
+`bemtl97_amount` 296,590, each Spanish dataset 61,850. Account usage moved 0 → 29,757,450 of a
+180M allowance. Wall time per v3.5 arm was 96–97 minutes (123 with the network failure), and per
+v4 arm 24–29 minutes.
+
+### 25.7 Bottom line
+
+> On the four regression cells where TabPFN still lost or tied at v3.5, `v4_default` beats both
+> v3.5 and LightGBM on every fold of every seed: 60 of 60 folds, three seeds. The three v3.5
+> losses (`freMTPL2freq`, `bemtl97_amount`, `spanish_motor_severity`) become paired-significant
+> wins, and the `spanish_motor_freq` tie becomes a win. The gain is mostly calibration of the
+> level: v3.5's predictions sat 40–48% below the observed mean and v4's sit between 24% below and 5% above it. So MAE
+> gets worse while RMSE and deviance improve. The `bemtl97_amount` margin is 0.14%. v3.5 itself
+> has moved since September on three of these datasets, which is why only same-day pairs are
+> compared. Every number here is pinned to `v4_default` on 2026-12-13 and covers these four
+> datasets only.
+
+Evidence: `results/issue-775-preflight/seed{42,7,123}/preflight.json`; seed 42:
+`results/20261213-121621/` (v3.5) and `results/20261213-135200/` (v4); seed 7:
+`results/20261213-141551/` (v3.5) and `results/20261213-155304/` (v4); seed 123:
+`results/20261213-162138/` (v3.5) and `results/20261213-182413/` (v4), each with
+`frontier_results_*.csv` and `manifest.json`;
+`scripts/eval/insurance_benchmark_v1/predictions/<ds>__seed{42,7,123}__{v3.5,v4}_default.npz`
+with manifests, for the four datasets; the committed September and October v3.5 stores, renamed
+`…__v3.5_default__client-0.6.0.npz`;
+`scripts/eval/insurance_benchmark_v1/version_retest_<ds>__v3.5_default_vs_v4_default.csv` (seed 42)
+and `…_seed7.csv` / `…_seed123.csv`;
+`scripts/eval/insurance_benchmark_v1/analyze_regression_retest.py`;
+`scripts/eval/insurance_benchmark_v1/preflight_version_retest.py`. The run logs are
+git-ignored (`*.log`), so they are not cited.
 
 ## 9. Source Workbooks
 

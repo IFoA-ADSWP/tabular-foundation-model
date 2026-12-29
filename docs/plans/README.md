@@ -4,7 +4,7 @@ One file per task: `docs/plans/<task>.md`. Write it **before** non-trivial work,
 change. A plan outranks a fresh ticket — check this directory before speccing or building, because the ticket
 you are about to write may already be covered.
 
-**This index is the only map.** Of the 109 plans, 105 are linked from no other document; a handful are
+**This index is the only map.** Of the 132 plans, 128 are linked from no other document; a handful are
 mentioned elsewhere.
 
 Each row carries the plan's own first heading, so the index cannot drift from the file it points at. The
@@ -17,17 +17,40 @@ since merged, and the pull request that merged it is the record of what happened
 the fact: a plan that says proposed stays that way unless its author amends it, because rewriting the status
 of a plan after the data would make the trail say something it did not.
 
-## Current, agreed or implemented — 95 plans
+## Current, agreed or implemented — 117 plans
 
 Newest first, by ticket number where the filename carries one.
 
 | Plan | What it settles |
 | --- | --- |
 | [`761-epoch-ladder-analysis.md`](761-epoch-ladder-analysis.md) | a reusable epoch-ladder analysis, proved on the #672 verdicts (#761) |
+| [`worktree-cleanup.md`](worktree-cleanup.md) | worktree cleanup after merge |
+| [`833-d5-verdict-followups.md`](833-d5-verdict-followups.md) | D5 verdict edge follow-ups (#833) |
+| [`825-d5-explanation.md`](825-d5-explanation.md) | D5 explanation cleanup (#825) |
+| [`822-d5-provenance.md`](822-d5-provenance.md) | D5 model-version provenance through the shared resolver (#822) |
+| [`823-d5-verdict-edges.md`](823-d5-verdict-edges.md) | D5 verdict and record edges (#823) |
+| [`827-seam-audit.md`](827-seam-audit.md) | close the box-environment seam the audit missed (#827) |
+| [`826-seed-range-guards.md`](826-seed-range-guards.md) | seed-range guards on the paid path and pilot runner (#826) |
+| [`824-d5-category-encoding.md`](824-d5-category-encoding.md) | fit D5 category codes on train and map test through them (#824) |
+| [`463-review-convention.md`](463-review-convention.md) | review as a recorded convention, with the five-PR review pass (#463) |
+| [`660-claim-amendments.md`](660-claim-amendments.md) | apply the superseded-claim amendments the inventory names (#660) |
+| [`604-run-summary.md`](604-run-summary.md) | a read-only summary of a paid run's log and chunk progress (#604) |
+| [`425-bootstrap-outcome.md`](425-bootstrap-outcome.md) | a failed bootstrap reaches the launcher as a failure (#425) |
+| [`547-era-policy.md`](547-era-policy.md) | state the permitted claim eras in AGENTS.md (#547) |
+| [`retro-guardrails.md`](retro-guardrails.md) | staged-only evidence check in the pre-commit hook |
+| [`contributions-timeline.md`](contributions-timeline.md) | cross-repository contributions timeline |
+| [`813-nano-findings-synthesis.md`](813-nano-findings-synthesis.md) | a synthesis note on the nano-tabpfn-speedrun findings (#813) |
+| [`800-s2-attribution.md`](800-s2-attribution.md) | S2 block-aware TFM-vs-GLM attribution study (#800) |
+| [`783-explainability-layer.md`](783-explainability-layer.md) | review and integrate the explainability-layer research reports (#783) |
+| [`v4-drift-retest.md`](v4-drift-retest.md) | prepare the TabPFN v4 version-drift re-test (#775) |
+| [`tfm-harness-adoption.md`](tfm-harness-adoption.md) | adopt pinned tfm-harness as the shared evidence kernel |
 | [`746-front-doors.md`](746-front-doors.md) | the fine-tuning front doors state what is current (#746) |
 | [`insurance-data-scarcity.md`](insurance-data-scarcity.md) | a scoping note on where insurance data is scarce (#716 follow-on) |
 | [`708-checks.md`](708-checks.md) | the three mechanical checks: version, chunk pacing, affordance (#708) |
+| [`703-reemit-join.md`](703-reemit-join.md) | a re-emit joins an emission already in progress (#703) |
 | [`636-548-gate-resolution.md`](636-548-gate-resolution.md) | the gate resolves its own tools and tolerates a stale branch (#636, #548) |
+| [`548-precommit-stale-branch.md`](548-precommit-stale-branch.md) | evidence check ignores the merge itself mid-merge, in staged mode (#548) |
+| [`780-check-sh-venv-path.md`](780-check-sh-venv-path.md) | check.sh orders PATH caller > .venv > system so caller shims win (#780) |
 | [`655-version-panel.md`](655-version-panel.md) | one figure, one model version; the Version panel term (#655) |
 | [`data-licences.md`](data-licences.md) | dataset licences and provenance, with the gaps named (#716) |
 | [`739-finetuning-matrix.md`](739-finetuning-matrix.md) | the paper-facing fine-tuning results matrix (#739) |
@@ -118,11 +141,13 @@ Newest first, by ticket number where the filename carries one.
 | [`runner-onramp.md`](runner-onramp.md) | the runner's on-ramp is one page, and the indexes tell the truth (#575) |
 | [`416-ledger-migration.md`](416-ledger-migration.md) | the cost ledger migrates instead of quarantining (#416) |
 | [`docs-experiment-first.md`](docs-experiment-first.md) | group the documentation by experiment (#595) |
+| [`772-dataset-review.md`](772-dataset-review.md) | the cross-campaign dataset review, generated and checked (#772) |
 
-## Proposed — 12 plans
+## Proposed — 13 plans
 
 | Plan | What it settles |
 | --- | --- |
+| [`tfm-structural-extrapolation.md`](tfm-structural-extrapolation.md) | a scoping note and draft spec on structural extrapolation in loss reserving |
 | [`679-launch-citation.md`](679-launch-citation.md) | the citation gate accepts a committed launch tree (#679) |
 | [`chunk-transport-under-stalls.md`](chunk-transport-under-stalls.md) | the chunked transport under a stalling poll (#566) |
 | [`fairtest-capture-transport.md`](fairtest-capture-transport.md) | the fair test ships its captures (#564) |

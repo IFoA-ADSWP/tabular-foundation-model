@@ -14,6 +14,8 @@ import shutil
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = REPO_ROOT / "scripts" / "check_citations.py"
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
@@ -506,6 +508,32 @@ def make_v5_repo(
 
 def test_a_v5_baseline_capture_without_quantiles_passes(tmp_path):
     assert run(make_v5_repo(tmp_path)) == 0
+
+
+def make_v6_repo(tmp_path: Path) -> Path:
+    root = make_v5_repo(tmp_path)
+    manifest_path = root / "results" / RUN / "capture.json"
+    manifest = json.loads(manifest_path.read_text())
+    manifest["schema_version"] = 6
+    manifest["harness_version"] = "0.1.0"
+    manifest["harness_commit"] = "0" * 40
+    manifest_path.write_text(json.dumps(manifest))
+    return root
+
+
+def test_a_v6_capture_with_harness_identity_passes(tmp_path):
+    assert run(make_v6_repo(tmp_path)) == 0
+
+
+@pytest.mark.parametrize("field", ["harness_version", "harness_commit"])
+def test_a_v6_capture_without_harness_identity_fails(tmp_path, field):
+    root = make_v6_repo(tmp_path)
+    manifest_path = root / "results" / RUN / "capture.json"
+    manifest = json.loads(manifest_path.read_text())
+    del manifest[field]
+    manifest_path.write_text(json.dumps(manifest))
+
+    assert run(root) == 1
 
 
 def test_a_v5_tabpfn_capture_with_quantiles_passes(tmp_path):
