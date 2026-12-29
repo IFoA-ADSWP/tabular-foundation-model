@@ -18,18 +18,21 @@ explanation it can test on its own -- feature coverage -- directly.
   low-variance linear fit is the better inductive bias. Nothing is missing; the extra flexibility
   costs more than it buys.
 
-Both families see the same folds and the same rows in three regimes; only the feature set changes.
-The `engineered` regime hands TabPFN the linear model's own fitted log-odds plus a single
-principal component of the collinear premium block. **If TabPFN still trails the linear model when
-it has the linear model's functional form as a column, feature coverage is refuted on this dataset**
-and additive structure is what remains.
+Both families see the same folds and the same rows in the script's four regimes (`benchmark`,
+`glm_top5`, `engineered`, `authored`); only the feature set changes. The `engineered` regime hands
+TabPFN the linear model's own fitted log-odds plus a single principal component of the collinear
+premium block; the `authored` regime replaces the four premium columns with a raw-values additive
+summary `premium_sum_z` (#460). **If TabPFN still trails the linear model when it has the linear
+model's functional form as a column, feature coverage is refuted on this dataset** and additive
+structure is what remains.
 
-**The version trap, stated where a reader will meet it.** The committed claim is v3_default through
-the hosted client. The local package is 6.4.1, which enumerates `V2` and `V2_5` only -- there is no
-V3 checkpoint here, so a local run cannot reproduce or adjudicate a v3 number. The regime comparison
-is therefore a **within-experiment paired comparison** (same version, folds and rows; one feature set
-changed), which is internally valid, and the record names the version it ran on. Nothing here quotes
-a v2.5 delta beside a v3 delta as one table.
+**The version boundary, stated where a reader will meet it.** The regimes were first run at `v2_5`
+because the repo pin then was `tabpfn>=6,<7` (6.4.1 enumerates only V2/V2_5) -- a pin, not a
+capability limit. They were re-run at `v3_default` by loading the gated v3 checkpoint with `tabpfn`
+8.5.0 in an isolated environment, and the record names the package-resolved version, checkpoint and
+sha256 for what it loads (ADR 0003). The regime comparison is a **within-experiment paired
+comparison** (same version, folds and rows; one feature set changed). The explanation reports only
+`v3_default` regime tables; `v2_5` appears only in §1 as superseded history.
 
 **The wrongness check.** The committed §14.10 baselines are re-derived from
 `scripts/eval/lapse_benchmark_v1/results_per_split.csv` and the script exits non-zero if they do not
@@ -44,7 +47,7 @@ correlation matrix, so the reader can discount that reading.
 from __future__ import annotations
 
 import argparse
-import os
+import re
 import sys
 import warnings
 from pathlib import Path
@@ -53,6 +56,7 @@ import numpy as np
 import pandas as pd
 from sklearn.decomposition import PCA
 from sklearn.linear_model import LogisticRegression
+from scipy.stats import t as student_t
 from sklearn.metrics import roc_auc_score
 from sklearn.model_selection import StratifiedKFold, train_test_split
 from sklearn.pipeline import make_pipeline
@@ -140,12 +144,32 @@ def load_dataset(path: Path = DATA_FILE) -> pd.DataFrame:
     return frame
 
 
-def coded(frame: pd.DataFrame) -> tuple[np.ndarray, np.ndarray, list[str]]:
-    """The benchmark's `load_Xy` encoding: per-column category codes, missing to 0."""
+def fit_codes(frame: pd.DataFrame) -> dict[str, pd.Index]:
+    """Category vocabularies from the training rows, one per non-numeric feature column."""
+    features = frame.drop(columns=[TARGET])
+    return {
+        column: features[column].astype("category").cat.categories
+        for column in features.select_dtypes(include=["object", "category"]).columns
+    }
+
+
+def coded(
+    frame: pd.DataFrame,
+    categories: dict[str, pd.Index] | None = None,
+) -> tuple[np.ndarray, np.ndarray, list[str]]:
+    """The benchmark's `load_Xy` encoding: per-column category codes, missing to 0.
+
+    Categories come from `categories` (fit on the training rows with `fit_codes`) when given;
+    a single-frame call fits its own vocabulary. Unseen categories and missing values map to 0,
+    the benchmark's `fillna` convention. Passing train categories when encoding test rows keeps
+    codes aligned when a level is absent from one half.
+    """
     target = frame[TARGET].to_numpy(dtype=np.int64)
     features = frame.drop(columns=[TARGET])
+    codebook = fit_codes(frame) if categories is None else categories
     for column in features.select_dtypes(include=["object", "category"]).columns:
-        features[column] = features[column].astype("category").cat.codes.replace(-1, np.nan)
+        codes = pd.Categorical(features[column], categories=codebook[column]).codes
+        features[column] = pd.Series(codes, index=features.index).replace(-1, np.nan)
     features = features.fillna(0.0).astype(np.float32)
     return features.to_numpy(dtype=np.float32), target, list(features.columns)
 
@@ -396,8 +420,9 @@ def regime_frame(train: pd.DataFrame, test: pd.DataFrame, regime: str) -> tuple[
             StandardScaler(),
             LogisticRegression(C=LR_C, random_state=0, max_iter=LR_MAX_ITER),
         )
-        X_train, y_train, _ = coded(train)
-        X_test, _, _ = coded(test)
+        codebook = fit_codes(train)
+        X_train, y_train, _ = coded(train, codebook)
+        X_test, _, _ = coded(test, codebook)
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             logistic.fit(X_train, y_train)
@@ -432,8 +457,9 @@ def run_regimes(frame: pd.DataFrame, *, regimes: tuple[str, ...] = REGIMES,
         for seed in seeds:
             train, test = _split(frame, seed)
             train_r, test_r, detail = regime_frame(train, test, regime)
-            X_train, y_train, names = coded(train_r)
-            X_test, y_test, _ = coded(test_r)
+            codebook = fit_codes(train_r)
+            X_train, y_train, names = coded(train_r, codebook)
+            X_test, y_test, _ = coded(test_r, codebook)
             model = _tabpfn(model_path)
             model.fit(X_train, y_train)
             tabpfn_auc = float(roc_auc_score(y_test, model.predict_proba(X_test)[:, 1]))
@@ -456,17 +482,15 @@ def run_regimes(frame: pd.DataFrame, *, regimes: tuple[str, ...] = REGIMES,
             "mean_tabpfn_auc": round(float(np.mean([r["tabpfn_auc"] for r in per_seed])), 6),
             "mean_linear_auc": round(float(np.mean([r["linear_auc"] for r in per_seed])), 6),
             "mean_delta": round(float(deltas.mean()), 6),
-            "se_delta": round(float(deltas.std(ddof=1) / np.sqrt(len(deltas))), 6),
+            "se_delta": (
+                round(float(deltas.std(ddof=1) / np.sqrt(len(deltas))), 6)
+                if len(deltas) > 1
+                else None
+            ),
             "seeds_linear_ahead": int((deltas > 0).sum()),
             "n_seeds": len(per_seed),
         }
     return results
-
-
-# Two-sided 95% critical values for a t distribution, by degrees of freedom. A table rather than a
-# scipy import: the diagnostic already avoids a heavy dependency for one number, and the cell is
-# readable, which the call to `scipy.stats.t.ppf` would not be at the point of use.
-T95 = {1: 12.706, 2: 4.303, 3: 3.182, 4: 2.776, 5: 2.571, 6: 2.447, 7: 2.365, 8: 2.306, 9: 2.262, 10: 2.228}
 
 
 def _mean_and_interval(values: np.ndarray) -> tuple[float, float, float]:
@@ -474,15 +498,54 @@ def _mean_and_interval(values: np.ndarray) -> tuple[float, float, float]:
 
     One definition because it is computed twice -- once for the engineered residual, once to ask
     whether the benchmark gap is established at all -- and two copies could drift apart in the
-    number a reader is asked to trust.
+    number a reader is asked to trust. The critical value is computed for the actual degrees of
+    freedom (no normal-quantile fallback for larger n). An empty or one-seed array has no interval,
+    so both bounds are NaN (normalised to None before the record is written).
     """
     n = int(values.size)
+    if n == 0:
+        return float("nan"), float("nan"), float("nan")
     mean = float(values.mean())
     if n < 2:
         return mean, float("nan"), float("nan")
     se = float(values.std(ddof=1) / np.sqrt(n))
-    margin = T95.get(n - 1, 1.96) * se
+    margin = float(student_t.ppf(0.975, n - 1)) * se
     return mean, mean - margin, mean + margin
+
+
+def _nullable_round(value: float, digits: int = 6) -> float | None:
+    """Round a numeric for JSON, mapping NaN to None (JSON has no NaN token)."""
+    number = float(value)
+    if np.isnan(number):
+        return None
+    return round(number, digits)
+
+
+def _interval_bounds(low: float, high: float) -> list[float | None]:
+    """A JSON-safe interval: both bounds pass through the same None-if-NaN helper."""
+    return [_nullable_round(low), _nullable_round(high)]
+
+
+def _closes_zero_interval(low: float, high: float, n: int) -> bool | None:
+    """Whether a two-sided interval covers zero, or None when fewer than two seeds ran."""
+    if n < 2 or np.isnan(low) or np.isnan(high):
+        return None
+    return bool(low <= 0 <= high)
+
+
+def _regime_deltas(block: dict) -> np.ndarray:
+    return np.array([r["delta_linear_minus_tabpfn"] for r in block["per_seed"]], dtype=float)
+
+
+def _benchmark_direction(low: float, high: float) -> str:
+    """Which way an established benchmark gap points, or why no positive gap is established."""
+    if np.isnan(low) or np.isnan(high):
+        return "unknown"
+    if low > 0:
+        return "linear"
+    if high < 0:
+        return "tabpfn"
+    return "straddles"
 
 
 def _verdict_without_the_circular_regime(regimes: dict) -> dict:
@@ -504,46 +567,115 @@ def _verdict_without_the_circular_regime(regimes: dict) -> dict:
             "reason": "no benchmark regime, so the gap it would close is unmeasured",
         }
 
-    bench = np.array([r["delta_linear_minus_tabpfn"] for r in benchmark["per_seed"]], dtype=float)
-    _bmean, b_low, b_high = _mean_and_interval(bench)
-    a = np.array([r["delta_linear_minus_tabpfn"] for r in authored["per_seed"]], dtype=float)
+    bench = _regime_deltas(benchmark)
+    b_mean, b_low, b_high = _mean_and_interval(bench)
+    direction = _benchmark_direction(b_low, b_high)
+    a = _regime_deltas(authored)
     a_mean, a_low, a_high = _mean_and_interval(a)
+    a_n = int(a.size)
+    authored_closes = _closes_zero_interval(a_low, a_high, a_n)
+    interval = _interval_bounds(a_low, a_high)
+    benchmark_interval = _interval_bounds(b_low, b_high)
+
+    if direction != "linear":
+        circularity = (
+            "not resolvable here: no established positive benchmark gap at this row cap, so an "
+            "authored summary has no gap to close"
+        )
+    elif authored_closes is None:
+        circularity = (
+            "not resolvable here: fewer than two authored seeds, so no interval is established"
+        )
+    elif authored_closes:
+        circularity = "an authored summary closes it, so the deficit does not depend on the competitor"
+    else:
+        circularity = "an established gap remains: the authored summary does not close it"
 
     authored_block = {
-        "authored_mean": round(a_mean, 6),
-        "authored_interval": [round(a_low, 6), round(a_high, 6)],
-        "authored_closes_gap": bool(a_low <= 0 <= a_high),
+        "authored_mean": _nullable_round(a_mean),
+        "authored_interval": interval,
+        "authored_closes_gap": authored_closes,
         "gap_closed_fraction": (
-            None if not b_low > 0 else round(1.0 - a_mean / float(bench.mean()), 4)
+            None
+            if direction != "linear" or a_n < 2 or not b_mean
+            else _nullable_round(1.0 - a_mean / float(b_mean), 4)
         ),
         "seeds_tabpfn_ahead": int((a < 0).sum()),
-        "n_seeds": int(a.size),
-        "circularity": (
-            "not resolvable here: the benchmark gap covers zero at this row cap, so an authored "
-            "summary has no established gap to close"
-            if b_low <= 0
-            else "an authored summary closes it, so the deficit does not depend on the competitor"
-        ),
+        "n_seeds": a_n,
+        "circularity": circularity,
     }
-    if b_low <= 0:
+    if direction != "linear":
+        interval_text = (
+            "fewer than two seeds, so no interval is established"
+            if direction == "unknown"
+            else f"[{b_low:+.4f}, {b_high:+.4f}]"
+        )
+        authored_text = (
+            "the authored regime recorded no seeds"
+            if a_n == 0
+            else f"the authored regime measured {a_mean:+.4f}"
+        )
+        if direction == "tabpfn":
+            conclusion = "the benchmark gap reversed at this row cap"
+            reason = (
+                f"the benchmark gap is {b_mean:+.4f} with interval {interval_text}, which "
+                "lies below zero (TabPFN is ahead); there is no positive gap for the authored "
+                "regime to close at 2,000 rows"
+            )
+        elif direction == "straddles":
+            conclusion = "no gap is established at this row cap"
+            reason = (
+                f"the benchmark gap is {b_mean:+.4f} with interval {interval_text}, which "
+                f"covers zero; {authored_text} against it, so neither "
+                "the circular nor the non-circular question has a gap to answer at 2,000 rows"
+            )
+        else:
+            conclusion = "no gap is established at this row cap"
+            reason = (
+                f"the benchmark gap has {interval_text}; {authored_text}, so neither question "
+                "has a gap to answer at 2,000 rows"
+            )
         return {
-            "conclusion": "no gap is established at this row cap",
+            "conclusion": conclusion,
             "feature_coverage": "not testable here",
-            "benchmark_interval": [round(b_low, 6), round(b_high, 6)],
+            "benchmark_interval": benchmark_interval,
+            "benchmark_gap_direction": direction,
             "benchmark_gap_favours_linear": False,
             "authored": authored_block,
+            "reason": reason,
+        }
+    linear_base = {
+        "benchmark_interval": benchmark_interval,
+        "benchmark_gap_direction": direction,
+        "benchmark_gap_favours_linear": True,
+        "authored": authored_block,
+    }
+    if authored_closes is None:
+        return {
+            **linear_base,
+            "conclusion": "no verdict is established with fewer than two seeds",
+            "feature_coverage": "not testable here",
             "reason": (
-                f"the benchmark gap is {bench.mean():+.4f} with interval "
-                f"[{b_low:+.4f}, {b_high:+.4f}], which covers zero; the authored regime measured "
-                f"{a_mean:+.4f} against it, so neither the circular nor the non-circular question "
-                "has a gap to answer at 2,000 rows"
+                "the benchmark gap is established, but the authored regime has fewer than two "
+                "seeds, so no interval is established"
             ),
         }
+    if authored_closes:
+        return {
+            **linear_base,
+            "conclusion": "the authored summary closes the gap",
+            "feature_coverage": "supported without circularity",
+            "reason": "an authored additive feature closes an established gap; nothing from the competitor was used",
+        }
     return {
-        "conclusion": "the authored summary closes the gap",
-        "feature_coverage": "supported without circularity",
-        "authored": authored_block,
-        "reason": "an authored additive feature closes an established gap; nothing from the competitor was used",
+        **linear_base,
+        "conclusion": "the authored summary does not close the gap",
+        "feature_coverage": "not supported by the authored summary",
+        "reason": (
+            f"the benchmark gap is established at {b_mean:+.4f}; the authored summary leaves "
+            f"{a_mean:+.4f} with interval [{a_low:+.4f}, {a_high:+.4f}], so the input alone does "
+            "not close it"
+        ),
     }
 
 
@@ -563,28 +695,35 @@ def verdict(regimes: dict) -> dict:
     if engineered is None:
         return _verdict_without_the_circular_regime(regimes)
 
-    deltas = np.array([row["delta_linear_minus_tabpfn"] for row in engineered["per_seed"]], dtype=float)
+    deltas = _regime_deltas(engineered)
     mean, low, high = _mean_and_interval(deltas)
     n = int(deltas.size)
 
     benchmark = regimes.get("benchmark")
-    benchmark_delta = float(benchmark["mean_delta"]) if benchmark else None
-    closed = None if not benchmark_delta else round(1.0 - mean / benchmark_delta, 4)
+    benchmark_delta = None
 
     # Does the benchmark gap itself survive at this row cap? If it does not, there is nothing for
     # the engineered regime to explain, and saying "the linear form closes it" would describe a
     # gap that is not established. The five-seed version of this experiment reported +0.0205 and
     # the sixty-six-seed version reports +0.0054 with an interval covering zero -- so the check is
-    # not decorative.
+    # not decorative. A reversed interval (entirely below zero) is distinct from one covering zero.
     benchmark_interval = None
     benchmark_gap_favours_linear = None
+    benchmark_direction = None
     if benchmark is not None:
-        bench = np.array([r["delta_linear_minus_tabpfn"] for r in benchmark["per_seed"]], dtype=float)
-        _bmean, b_low, b_high = _mean_and_interval(bench)
-        benchmark_interval = [round(b_low, 6), round(b_high, 6)]
-        # One-sided on purpose, and named for it: a gap that reversed would also be "not > 0", so
-        # the name says which way the evidence points rather than whether a gap merely exists.
-        benchmark_gap_favours_linear = bool(b_low > 0)
+        bench = _regime_deltas(benchmark)
+        b_mean, b_low, b_high = _mean_and_interval(bench)
+        recorded = benchmark.get("mean_delta")
+        benchmark_delta = _nullable_round(recorded if recorded is not None else b_mean)
+        benchmark_interval = _interval_bounds(b_low, b_high)
+        benchmark_direction = _benchmark_direction(b_low, b_high)
+        benchmark_gap_favours_linear = benchmark_direction == "linear"
+
+    closed = (
+        _nullable_round(1.0 - mean / benchmark_delta, 4)
+        if benchmark_direction == "linear" and benchmark_delta and n >= 2
+        else None
+    )
 
     # The NON-CIRCULAR reading (#460). `engineered` closes the gap using the linear model's own
     # fitted log-odds, so it cannot show that a feature someone could ship would help. `authored`
@@ -593,12 +732,22 @@ def verdict(regimes: dict) -> dict:
     authored = regimes.get("authored")
     authored_block = None
     if authored is not None:
-        a = np.array([r["delta_linear_minus_tabpfn"] for r in authored["per_seed"]], dtype=float)
+        a = _regime_deltas(authored)
         a_mean, a_low, a_high = _mean_and_interval(a)
-        authored_closes = bool(a_low <= 0 <= a_high)
-        engineered_closes = bool(low <= 0 <= high)
-        if not engineered_closes:
+        a_n = int(a.size)
+        authored_closes = _closes_zero_interval(a_low, a_high, a_n)
+        engineered_closes = _closes_zero_interval(low, high, n)
+        if engineered_closes is None:
+            circularity = (
+                "not resolvable here: fewer than two engineered seeds, so no interval is established"
+            )
+        elif not engineered_closes:
             circularity = "the circular regime does not close it, so the question does not arise"
+        elif authored_closes is None:
+            circularity = (
+                "the circular regime closes it, but fewer than two authored seeds were run, so "
+                "the non-circular question is unresolved"
+            )
         elif authored_closes:
             circularity = (
                 "an authored additive summary closes it too: the deficit is the input, and it does "
@@ -610,23 +759,26 @@ def verdict(regimes: dict) -> dict:
                 "feature is the competitor's output and the finding stays circular"
             )
         authored_block = {
-            "authored_mean": round(a_mean, 6),
-            "authored_interval": [round(a_low, 6), round(a_high, 6)],
+            "authored_mean": _nullable_round(a_mean),
+            "authored_interval": _interval_bounds(a_low, a_high),
             "authored_closes_gap": authored_closes,
             "gap_closed_fraction": (
-                None if not benchmark_delta else round(1.0 - a_mean / benchmark_delta, 4)
+                None
+                if benchmark_direction != "linear" or not benchmark_delta or a_n < 2
+                else _nullable_round(1.0 - a_mean / benchmark_delta, 4)
             ),
             "seeds_tabpfn_ahead": int((a < 0).sum()),
-            "n_seeds": int(a.size),
+            "n_seeds": a_n,
             "circularity": circularity,
         }
 
     reading = {
         "benchmark_delta": benchmark_delta,
-        "engineered_delta": round(mean, 6),
-        "engineered_interval": [round(low, 6), round(high, 6)],
+        "engineered_delta": _nullable_round(mean),
+        "engineered_interval": _interval_bounds(low, high),
         "gap_closed_fraction": closed,
         "benchmark_interval": benchmark_interval,
+        "benchmark_gap_direction": benchmark_direction,
         "benchmark_gap_favours_linear": benchmark_gap_favours_linear,
         "seeds_linear_ahead": int((deltas > 0).sum()),
         "authored": authored_block,
@@ -634,24 +786,54 @@ def verdict(regimes: dict) -> dict:
         "rule": "a 95% t interval over seeds; the point estimate and its interval decide the sentence",
     }
 
-    if benchmark_gap_favours_linear is False:
-        return {
-            **reading,
-            "conclusion": "no gap is established at this row cap",
-            "feature_coverage": "not testable here",
-            "reason": (
+    if benchmark is not None and benchmark_direction != "linear":
+        if benchmark_direction == "straddles":
+            conclusion = "no gap is established at this row cap"
+            reason = (
                 f"the benchmark gap is {benchmark_delta:+.4f} with interval {benchmark_interval}, "
                 "which covers zero; there is no established gap for the engineered regime to "
                 "explain, so the explanation belongs to the full-data comparison and not to this "
                 "row cap"
+            )
+        elif benchmark_direction == "tabpfn":
+            conclusion = "the benchmark gap reversed at this row cap"
+            reason = (
+                f"the benchmark gap is {benchmark_delta:+.4f} with interval {benchmark_interval}, "
+                "which lies below zero (TabPFN is ahead); there is no positive gap for the "
+                "engineered regime to explain at this row cap"
+            )
+        else:
+            conclusion = "no gap is established at this row cap"
+            reason = (
+                "the benchmark gap has fewer than two seeds, so no interval is established; "
+                "there is no gap for the engineered regime to explain at this row cap"
+            )
+        return {
+            **reading,
+            "conclusion": conclusion,
+            "feature_coverage": "not testable here",
+            "reason": reason,
+        }
+    if n < 2:
+        return {
+            **reading,
+            "conclusion": "no verdict is established with fewer than two seeds",
+            "feature_coverage": "not testable here",
+            "reason": (
+                "the engineered regime has fewer than two seeds, so no interval is established; "
+                "one seed cannot establish whether the linear form closes the gap"
             ),
         }
     if high < 0:
         return {
             **reading,
-            "conclusion": "tabpfn needs these features",
-            "feature_coverage": "supported",
-            "reason": "given the linear form, TabPFN leads beyond the seed noise",
+            "conclusion": "TabPFN overtakes the linear model when given its fitted log-odds",
+            "feature_coverage": "not evidence of feature coverage (engineered feature is circular)",
+            "reason": (
+                "given the linear model's own fitted log-odds, TabPFN leads beyond the seed noise; "
+                "the engineered feature is the competitor's output, so this does not show a "
+                "missing input — see the authored regime"
+            ),
         }
     if low > 0 and benchmark_delta and mean > 0.5 * benchmark_delta:
         return {
@@ -667,17 +849,18 @@ def verdict(regimes: dict) -> dict:
         return {
             **reading,
             "conclusion": "the linear form closes most of the gap, and does not reverse it",
-            "feature_coverage": "partly supported",
+            "feature_coverage": "not evidence of feature coverage (engineered feature is circular)",
             "reason": (
                 f"the residual {mean:+.4f} still excludes zero, but it is a small fraction of the "
-                "benchmark gap and TabPFN does not overtake the linear method"
+                "benchmark gap and TabPFN does not overtake the linear method; the engineered "
+                "feature is the linear model's own output, so this is not evidence of coverage"
             ),
         }
     if mean < 0:
         return {
             **reading,
             "conclusion": "the engineered gap reverses, but not beyond noise",
-            "feature_coverage": "supported at this resolution",
+            "feature_coverage": "not evidence of feature coverage (engineered feature is circular)",
             "reason": (
                 f"with the linear form supplied, TabPFN is ahead by {mean:+.4f} on "
                 f"{int((deltas < 0).sum())} of {n} seeds; the interval covers zero, so this is "
@@ -697,45 +880,92 @@ def verdict(regimes: dict) -> dict:
     }
 
 
-def tabpfn_provenance(model_path: str | None = None) -> dict:
-    """What the TabPFN arm loaded, named rather than assumed.
+_HOSTED_MODEL_LABEL = re.compile(r"^v\d+(?:\.\d+)?(?:_[A-Za-z0-9]+)?$")
 
-    The label is derived from the checkpoint that was actually loaded, not from the package
-    version and not from what the caller asked for. That distinction is the whole point of
-    ADR 0003: a v2.5 run and a v3 run differ in the model, and `auto` records intent rather
-    than observation.
+
+def _local_model_path(value: str | None) -> str | None:
+    """Normalize a local model path, refusing a hosted-client label (#822).
+
+    `TABPFN_MODEL_PATH` can hold a hosted-client label (`v3_default`), but the local
+    `TabPFNClassifier` accepts only a checkpoint filename/path or `"auto"`. A bare checkpoint
+    filename and a not-yet-downloaded path are both valid (the package resolves/downloads them),
+    so only a bare label is refused here, before the constructor fails deep in the package.
     """
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text:
+        raise SystemExit("model_path must not be empty")
+    if text == "auto":
+        return "auto"
+    if "/" not in text and "\\" not in text and _HOSTED_MODEL_LABEL.match(text):
+        raise SystemExit(
+            f"model_path {value!r} is a hosted-client label; the local tabpfn package needs a "
+            "checkpoint filename or path (e.g. tabpfn-v3-classifier-v3_default.ckpt) or 'auto'"
+        )
+    return text
+
+
+def tabpfn_provenance(model_path: str | None = None) -> dict:
+    """What the TabPFN arm asked for and what the package resolves for it (ADR 0003).
+
+    The shared resolver (`model_version.explicit_model_path`) supplies the request -- env, then
+    .env, then TABPFN_ENV_FILE -- and `tabpfn.model_loading` resolves the checkpoint and its
+    version label exactly as the package will. This function never guesses a label from a
+    filename or from the package version.
+    """
+    from model_version import explicit_model_path
+
+    requested = model_path if model_path is not None else explicit_model_path()
+    if requested == "auto":
+        requested = None
+    source = "pinned" if requested else "auto"
+
     try:
         import tabpfn
-
-        version = getattr(tabpfn, "__version__", None)
     except Exception as error:  # pragma: no cover - environment dependent
-        return {"package_version": None, "error": str(error)}
+        return {
+            "package_version": None,
+            "requested": "auto" if requested is None else requested,
+            "checkpoint": None,
+            "checkpoint_sha256": None,
+            "resolved_version": None,
+            "version_source": source,
+            "resolution_reason": f"{type(error).__name__}: {error}",
+            "note": "tabpfn is not importable, so no checkpoint or version could be resolved",
+        }
 
-    resolved = model_path or "auto"
-    name = Path(resolved).name if model_path else ""
-    if "v3_default" in name:
-        label, source = "v3_default", "pinned"
-    elif model_path:
-        label, source = name or None, "pinned"
-    else:
-        # `auto` with no path: 6.x resolves to v2.5; nothing here can observe v3.
-        label, source = ("v2_5" if str(version).startswith("6.") else None), "auto"
-
+    package_version = getattr(tabpfn, "__version__", None)
+    label = None
+    checkpoint = None
     sha = None
-    if model_path and Path(model_path).is_file():
-        sha = sha256_file(Path(model_path))
+    resolution_reason = None
+    try:
+        from tabpfn.model_loading import resolve_model_path, resolve_model_version
+
+        version = resolve_model_version(requested)
+        label = getattr(version, "value", str(version))
+        paths, _, _, _ = resolve_model_path(requested, which="classifier", version=label)
+        if paths:
+            checkpoint_path = Path(paths[0])
+            checkpoint = checkpoint_path.name
+            if checkpoint_path.is_file():
+                sha = sha256_file(checkpoint_path)
+    except Exception as error:  # pragma: no cover - package helper drift
+        resolution_reason = f"{type(error).__name__}: {error}"
 
     return {
-        "package_version": version,
-        "requested": "auto" if model_path is None else model_path,
-        "checkpoint": name or None,
+        "package_version": package_version,
+        "requested": "auto" if requested is None else requested,
+        "checkpoint": checkpoint,
         "checkpoint_sha256": sha,
         "resolved_version": label,
         "version_source": source,
+        "resolution_reason": resolution_reason,
         "note": (
-            "the label is derived from the checkpoint that loaded; with no path the package's "
-            "`auto` resolves v2.5 on 6.x and nothing here can observe v3"
+            "version is the label the package resolves for the requested checkpoint (or its "
+            "default); checkpoint and sha256 are the package-resolved file, never a filename "
+            "guess made here"
         ),
     }
 
@@ -746,20 +976,30 @@ def _regime_seeds(seed_range: str | None, explicit: str | None) -> tuple[int, ..
     The power run is the reason this exists. Five seeds cannot resolve an effect of 0.002; a design
     that needs sixty-six should say so on the command line rather than in a comment.
     """
-    if seed_range and explicit:
+    if seed_range is not None and explicit is not None:
         raise SystemExit("give --seed-range or --regime-seeds, not both")
-    if explicit:
-        seeds = tuple(int(part) for part in explicit.replace(" ", "").split(",") if part)
-    elif seed_range:
+    if explicit is not None:
+        parts = [part.strip() for part in explicit.split(",")]
+        if not parts or any(not part for part in parts):
+            raise SystemExit(
+                f"--regime-seeds must be a comma-separated list of integers, got {explicit!r}"
+            )
         try:
-            low, high = (int(part) for part in seed_range.split("-", 1))
+            seeds = tuple(int(part) for part in parts)
         except ValueError:
-            raise SystemExit(f"--seed-range must be A-B, got {seed_range!r}") from None
+            raise SystemExit(f"--regime-seeds must be integers, got {explicit!r}") from None
+    elif seed_range is not None:
+        match = re.fullmatch(r"(-?\d+)-(-?\d+)", seed_range)
+        if match is None:
+            raise SystemExit(f"--seed-range must be A-B, got {seed_range!r}")
+        low, high = int(match.group(1)), int(match.group(2))
         if high < low:
             raise SystemExit(f"--seed-range is empty: {seed_range!r}")
         seeds = tuple(range(low, high + 1))
     else:
         return REGIME_SEEDS
+    if any(seed < 0 for seed in seeds):
+        raise SystemExit("--seed-range/--regime-seeds must not contain negative seeds")
     if len(set(seeds)) != len(seeds):
         raise SystemExit("--seed-range/--regime-seeds lists a seed twice")
     return seeds
@@ -791,7 +1031,7 @@ def measure(frame: pd.DataFrame, *, skip_regimes: bool = False,
         "reproduction": reproduction(committed_baselines()),
         "premium_collinearity": premium_collinearity(frame),
         "ladder": additivity_ladder(X, y, names),
-        "seeds": list(seeds),
+        "seeds": [] if skip_regimes else list(seeds),
         "regimes": (
             run_regimes(frame, regimes=regimes, seeds=seeds, model_path=model_path)
             if not skip_regimes else None
@@ -836,7 +1076,15 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit(f"unknown regime(s) {unknown}; choose from {REGIMES}")
 
     frame = load_dataset()
-    model_path = args.model_path or os.environ.get("TABPFN_MODEL_PATH") or None
+    from model_version import explicit_model_path
+
+    requested_path = args.model_path if args.model_path is not None else explicit_model_path()
+    if args.skip_regimes:
+        # No model is constructed; a path that would be refused for a fit must not block the
+        # model-free baselines/ladder run.
+        model_path = requested_path
+    else:
+        model_path = _local_model_path(requested_path)
     measurements = measure(frame, skip_regimes=args.skip_regimes, regimes=regimes,
                            model_path=model_path, seeds=seeds)
 
@@ -851,7 +1099,12 @@ def main(argv: list[str] | None = None) -> int:
         # ADR 0003: `seed` is the run's SPLIT seed. A multi-seed run has no single split, and D1's
         # precedent is to record the absence as None rather than borrow the first one -- a 66-seed
         # run stamping `42` is a field the artifact cannot back. The set is in `measurements`.
-        seed=(seeds[0] if (not args.skip_regimes and len(seeds) == 1) else None),
+        # `--skip-regimes` runs only the fixed-CV_SEED ladder, so that is its split seed (#823).
+        seed=(
+            CV_SEED
+            if args.skip_regimes
+            else (seeds[0] if len(seeds) == 1 else None)
+        ),
         dataset_name=DATASET,
         dataset_sha256=sha256_file(DATA_FILE),
         matched_context=matched_context_evidence(),
@@ -868,8 +1121,9 @@ def main(argv: list[str] | None = None) -> int:
     print("  ladder: " + "  ".join(f"k={k}:{v['mean_auc']:.4f}" for k, v in ladder.items()))
     if measurements["regimes"]:
         for name, block in measurements["regimes"].items():
+            se_delta = "n/a" if block["se_delta"] is None else f"{block['se_delta']:.4f}"
             print(f"  {name:11} linear={block['mean_linear_auc']:.4f} tabpfn={block['mean_tabpfn_auc']:.4f} "
-                  f"delta={block['mean_delta']:+.4f} ± {block['se_delta']:.4f} "
+                  f"delta={block['mean_delta']:+.4f} ± {se_delta} "
                   f"({block['seeds_linear_ahead']}/{block['n_seeds']} seeds)")
         print(f"  verdict: {measurements['verdict']['conclusion']}")
 

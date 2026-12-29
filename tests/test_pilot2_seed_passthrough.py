@@ -32,9 +32,13 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 GH = REPO_ROOT / "scripts" / "gpu_helpers"
 VAST_RUN = GH / "vast_run.sh"
 BOOTSTRAP = GH / "bootstrap_pilot.sh"
+# A second box-side reader of the launch environment (#568). Audited here too, because the seam
+# that drops a forwarded variable is silent: the script substitutes its own default.
+REEMIT_ON_BOX = GH / "reemit_on_box.sh"
 PILOT = REPO_ROOT / "scripts" / "run_pilot.py"
 MOCK = GH / "mock_vastai.sh"
 VERIFIER = GH / "verify_artifacts.py"
+FETCH_WEIGHTS = GH / "fetch_weights.py"
 
 
 # --------------------------------------------------------------------------
@@ -58,6 +62,17 @@ def _launcher_repo(tmp_path):
     citation = GH.parent / "check_citations.py"
     if citation.is_file():
         shutil.copy2(citation, repo / "scripts" / "check_citations.py")
+    # The launcher's poll guard reads a declared experiment's seed count from the registry
+    # (#826); the scratch repo needs the module and the committed registry to answer that.
+    for relative in (
+        "src/experiment_spec.py",
+        "scripts/eval/insurance_benchmark_v1/experiments.toml",
+    ):
+        source = REPO_ROOT / relative
+        if source.is_file():
+            destination = repo / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, destination)
     # keys.sh owns reading the secrets. Replace it with a stub so this test needs no
     # ~/.config/tfm/keys.env, makes no auth call, and cannot leak a live token into a
     # payload that the mock then writes to disk.
@@ -84,7 +99,7 @@ def _launcher_repo(tmp_path):
     return repo
 
 
-def _launch(tmp_path, *launcher_args, extra_env=None):
+def _launch(tmp_path, *launcher_args, extra_env=None, assume_yes=True):
     """Run the real launcher against the mock; return (state dir, completed process).
 
     Nothing is provisioned: `vastai` here is the mock, so a run either refuses for free or
@@ -142,7 +157,17 @@ def _launch(tmp_path, *launcher_args, extra_env=None):
         "TMPDIR": str(tmp_path / "tmp"),
     }
     # The stub keys.sh owns the token here; an exported one would only add a warning.
-    env.pop("TABPFN_TOKEN", None)
+    # Never let an ambient credential reach a captured onstart payload: the mock redacts
+    # TABPFN_TOKEN only, and these are forwarded now (#827).
+    for _name in (
+        "TABPFN_TOKEN",
+        "HF_TOKEN",
+        "HUGGINGFACE_HUB_TOKEN",
+        "TABPFN_ENV_FILE",
+        "TABPFN_MODEL_PATH",
+        "TFM_WEIGHTS_MANIFEST",
+    ):
+        env.pop(_name, None)
     env.update(extra_env or {})
     (tmp_path / "tmp").mkdir()
     (tmp_path / "home").mkdir()
@@ -152,11 +177,12 @@ def _launch(tmp_path, *launcher_args, extra_env=None):
             "bash",
             str(repo / "scripts" / "gpu_helpers" / "vast_run.sh"),
             "--offer-id", "99001122",
-            "--yes",
+            *(["--yes"] if assume_yes else []),
             "--max-attempts", "1",
             *launcher_args,
         ],
         env=env,
+        stdin=subprocess.DEVNULL,   # a prompt must abort, not hang the suite
         capture_output=True,
         text=True,
         timeout=300,
@@ -401,6 +427,26 @@ def test_the_estimate_can_be_lowered_for_a_faster_rung(tmp_path):
     )
     assert "cannot finish inside the poll window" not in result.stderr
     assert (state / "created.txt").exists(), result.stdout + result.stderr
+
+
+def test_a_declared_multi_seed_experiment_is_priced_by_its_whole_range(tmp_path):
+    """Omitting --seeds runs the whole declared range, so the poll guard must count it (#826)."""
+    state, result = _launch(tmp_path, "--experiment", "spanish_motor_lapse_cell")
+    combined = result.stdout + result.stderr
+
+    assert result.returncode == 2, combined
+    assert "cannot finish inside the poll window" in combined, combined
+    assert "26 seed(s)" in combined, combined
+    assert not (state / "created.txt").exists(), "a refused batch must not provision"
+
+
+def test_an_unknown_experiment_fails_the_guard_before_provisioning(tmp_path):
+    state, result = _launch(tmp_path, "--experiment", "no_such_experiment")
+    combined = result.stdout + result.stderr
+
+    assert result.returncode == 2, combined
+    assert "cannot resolve the seed count of declared experiment 'no_such_experiment'" in combined
+    assert not (state / "created.txt").exists(), "a refused batch must not provision"
 
 
 # --------------------------------------------------------------------------
@@ -723,6 +769,8 @@ _LAUNCHER_OWNED = {
 _BOX_COMPUTED = {
     "WORKDIR", "REPO", "MISSING", "PREFLIGHT_RC", "WEIGHTS_CACHED", "WEIGHTS_JSON",
     "WEIGHTS_OUT", "WEIGHTS_RC", "ARMS_OK", "ARMS_FAILED", "_BOOTSTRAP_DONE", "TMPDIR",
+    # The terminal result reason the bootstrap reports at exit (#425).
+    "BOOTSTRAP_REASON",
     # The benchmark branch's own locals (#528): the record's directory, name, stamp and rc.
     "BENCH_OUT", "BENCH_RECORD", "BENCH_STAMP", "BENCH_RC",
     # The fair-test gate branch's locals (#555).
@@ -730,6 +778,9 @@ _BOX_COMPUTED = {
     # The primary-run branch's locals (#564): the targets that failed, and the run id it derives
     # from the stamp the launcher forwarded.
     "FAILED_TARGETS",
+    # Set by bootstrap_pilot.sh to the box-local file it writes the fetched weights summary
+    # to; forwarding an operator's laptop path would be overwritten at best (#827).
+    "TFM_WEIGHTS_MANIFEST",
 }
 # Read by the box and deliberately overridden there: forwarding them would be a control that
 # cannot move, which reads like a control. Each is listed with why, so removing the entry is a
@@ -737,20 +788,140 @@ _BOX_COMPUTED = {
 _BOX_ENFORCED = {
     "TFM_REQUIRE_CLEAN_TREE",  # hard-exported to 1 by bootstrap_pilot.sh; the box always wants it
 }
+# Read by the box OS/runtime, not an operator setting: forwarding a laptop path would point at
+# nothing on the rented Linux box. Listed so a reader does not assume the audit missed it.
+_BOX_ENVIRONMENT = {
+    "XDG_CACHE_HOME",
+}
 
 
 def _env_reads(path):
-    """Every $VAR / ${VAR} a shell script reads."""
+    """Every $VAR / ${VAR} a shell script reads, ignoring comments and quoted literals."""
     import re
 
-    text = path.read_text()
-    return set(re.findall(r"\$\{?([A-Z_][A-Z0-9_]{2,})\}?", text))
+    var_re = re.compile(r"\$(?:\{([A-Z_][A-Z0-9_]{2,})\}?|([A-Z_][A-Z0-9_]{2,}))")
+    reads = set()
+    for line in path.read_text().splitlines():
+        index = 0
+        quote = None
+        while index < len(line):
+            char = line[index]
+            if quote == "'":
+                if char == "'":
+                    quote = None
+                index += 1
+                continue
+            if quote == '"':
+                if char == "\\":
+                    index += 2
+                    continue
+                if char == '"':
+                    quote = None
+                    index += 1
+                    continue
+                if char == "$":
+                    match = var_re.match(line, index)
+                    if match:
+                        reads.add(match.group(1) or match.group(2))
+                        index = match.end()
+                        continue
+                index += 1
+                continue
+            # normal (unquoted) shell text
+            if char == "#" and (index == 0 or line[index - 1] in " \t;&|()"):
+                break
+            if char == "'":
+                quote = "'"
+                index += 1
+                continue
+            if char == '"':
+                quote = '"'
+                index += 1
+                continue
+            if char == "\\":
+                index += 2
+                continue
+            if char == "$":
+                match = var_re.match(line, index)
+                if match:
+                    reads.add(match.group(1) or match.group(2))
+                    index = match.end()
+                    continue
+            index += 1
+    return reads
 
 
 def _python_env_reads(path):
+    """Every environment variable a Python file reads, including constant names."""
+    import ast
     import re
 
-    return set(re.findall(r'os\.environ(?:\.get)?\(?"([A-Z_][A-Z0-9_]{2,})"', path.read_text()))
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    constants: dict[str, str] = {}
+    for node in tree.body:
+        if isinstance(node, (ast.Assign, ast.AnnAssign)):
+            value = node.value
+            if isinstance(value, ast.Constant) and isinstance(value.value, str):
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                for target in targets:
+                    if isinstance(target, ast.Name):
+                        constants[target.id] = value.value
+
+    def resolve(node):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            return node.value
+        if isinstance(node, ast.Name):
+            return constants.get(node.id)
+        return None
+
+    def is_environ(node):
+        if isinstance(node, ast.Name) and node.id == "environ":
+            return True
+        return (
+            isinstance(node, ast.Attribute)
+            and node.attr == "environ"
+            and isinstance(node.value, ast.Name)
+            and node.value.id == "os"
+        )
+
+    pattern = re.compile(r"^[A-Z_][A-Z0-9_]{2,}$")
+    reads = set()
+    for node in ast.walk(tree):
+        name = None
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+            if node.func.attr == "get" and is_environ(node.func.value) and node.args:
+                name = resolve(node.args[0])
+            elif (
+                node.func.attr == "getenv"
+                and isinstance(node.func.value, ast.Name)
+                and node.func.value.id == "os"
+                and node.args
+            ):
+                name = resolve(node.args[0])
+        elif isinstance(node, ast.Subscript) and is_environ(node.value):
+            name = resolve(node.slice)
+        if name and pattern.match(name):
+            reads.add(name)
+    return reads
+
+
+def _box_env_reads():
+    """All variable names the box's own code reads, including the model-version implementation."""
+    import model_version
+
+    sources = {Path(model_version.__file__)}
+    impl = getattr(model_version, "_impl", None)
+    if impl is not None and getattr(impl, "__file__", None):
+        sources.add(Path(impl.__file__))
+    reads = (
+        _env_reads(BOOTSTRAP)
+        | _env_reads(REEMIT_ON_BOX)
+        | _python_env_reads(PILOT)
+        | _python_env_reads(FETCH_WEIGHTS)
+    )
+    for source in sources:
+        reads |= _python_env_reads(source)
+    return reads
 
 
 def _launcher_forwards():
@@ -759,8 +930,8 @@ def _launcher_forwards():
 
     text = VAST_RUN.read_text()
     block = text[text.index("for _passthrough in"):]
-    block = block[: block.index("done")]
-    return set(re.findall(r"\b(TFM_[A-Z0-9_]+|TABPFN_[A-Z0-9_]+|[A-Z][A-Z0-9_]*_PIN)\b", block))
+    block = block[: block.index("; do")]
+    return set(re.findall(r"\b[A-Z][A-Z0-9_]{2,}\b", block))
 
 
 def test_every_variable_the_box_reads_is_forwarded_or_launcher_owned():
@@ -774,7 +945,7 @@ def test_every_variable_the_box_reads_is_forwarded_or_launcher_owned():
     launcher never forwarded it, so an operator who set it was overridden without a word -- which
     is why D18's "asserted before every launch" was an assertion of the default.
     """
-    reads = _env_reads(BOOTSTRAP) | _python_env_reads(PILOT)
+    reads = _box_env_reads()
     forwarded = _launcher_forwards()
 
     # Membership, not a name-prefix filter. The filter meant every allowlist entry whose name did
@@ -785,6 +956,7 @@ def test_every_variable_the_box_reads_is_forwarded_or_launcher_owned():
         and name not in _LAUNCHER_OWNED
         and name not in _BOX_COMPUTED
         and name not in _BOX_ENFORCED
+        and name not in _BOX_ENVIRONMENT
     }
     assert not dropped, (
         "the box reads variables the launcher never forwards, so each falls back to a default "
@@ -794,6 +966,65 @@ def test_every_variable_the_box_reads_is_forwarded_or_launcher_owned():
 
 def test_the_passthrough_list_has_no_dead_entries():
     """A forwarded name the box never reads is a comment pretending to be a control."""
-    reads = _env_reads(BOOTSTRAP) | _python_env_reads(PILOT)
+    reads = _box_env_reads()
     dead = {name for name in _launcher_forwards() if name not in reads}
     assert not dead, f"forwarded but never read by the box: {sorted(dead)}"
+
+
+def test_the_audit_sees_the_impl_readers_not_only_bootstrap_and_pilot():
+    """The audit must not pass by scanning too little: these are read by the box."""
+    reads = _box_env_reads()
+    expected = {
+        "TABPFN_MODEL_PATH", "TABPFN_ENV_FILE", "TFM_EXPECT_CHECKPOINT",
+        "XDG_CACHE_HOME", "HF_TOKEN", "HUGGINGFACE_HUB_TOKEN", "TABPFN_TOKEN",
+    }
+    assert expected <= reads, f"audit misses box readers: {sorted(expected - reads)}"
+
+
+def test_comments_and_strings_are_not_counted_as_env_reads(tmp_path):
+    script = tmp_path / "sample.sh"
+    script.write_text(
+        "# export TFM_IN_COMMENT=1\n"
+        "echo 'TFM_IN_STRING' # $TFM_INLINE_COMMENT\n"
+        "echo '$TFM_SINGLE_QUOTED'\n"
+        "echo \"\\$TFM_ESCAPED_DOLLAR\"\n"
+        "echo \"$TFM_DOUBLE_QUOTED\"\n"
+        "value=\"${TFM_REAL_READ:-}\"\n"
+    )
+
+    reads = _env_reads(script)
+
+    assert "TFM_REAL_READ" in reads
+    assert "TFM_DOUBLE_QUOTED" in reads
+    assert "TFM_IN_COMMENT" not in reads
+    assert "TFM_INLINE_COMMENT" not in reads
+    assert "TFM_IN_STRING" not in reads
+    assert "TFM_SINGLE_QUOTED" not in reads
+    assert "TFM_ESCAPED_DOLLAR" not in reads
+
+
+def test_operator_env_settings_are_exported_in_the_generated_onstart_payload(tmp_path):
+    env = {
+        "TABPFN_MODEL_PATH": "v3.5_default",
+        "TABPFN_ENV_FILE": "/tmp/tfm.env",
+        "HF_TOKEN": "hf_test_token",
+        "HUGGINGFACE_HUB_TOKEN": "hf_hub_token",
+    }
+    state, result = _launch(
+        tmp_path, "--arms", "A_raw",
+        extra_env={**env, "TFM_WEIGHTS_MANIFEST": "/laptop/path.json"},
+    )
+    assert (state / "created.txt").exists(), result.stdout + result.stderr
+    payload = (state / "onstart.sh").read_text()
+
+    for name, value in env.items():
+        assert _payload_export(payload, name) == value, name
+    # Box-computed: an operator path is not exported into the onstart script.
+    assert "TFM_WEIGHTS_MANIFEST" not in payload
+
+
+def test_the_weights_manifest_is_box_computed_not_forwarded():
+    assert "TFM_WEIGHTS_MANIFEST" not in _launcher_forwards()
+    assert "TFM_WEIGHTS_MANIFEST" in _BOX_COMPUTED
+    assert "XDG_CACHE_HOME" not in _launcher_forwards()
+    assert "XDG_CACHE_HOME" in _BOX_ENVIRONMENT

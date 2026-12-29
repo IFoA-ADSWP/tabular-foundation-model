@@ -10,16 +10,30 @@
 
 **Can a transformer-based foundation model (TabPFN) compete with traditional actuarial models (GLM, CatBoost, XGBoost) on insurance tasks like lapse prediction and claim frequency modeling?**
 
-This repo contains experiments by the **IFoA Actuarial Data Science Working Party (ADSWP)** comparing [TabPFN](https://github.com/PriorLabs/TabPFN) — a pretrained in-context learning model for tabular data — against industry-standard baselines. The primary result is the paper **"There's Life in the Old GLM Yet!"**.
+This repo contains experiments by the **IFoA Actuarial Data Science Working Party (ADSWP)** comparing [TabPFN](https://github.com/PriorLabs/TabPFN) — a pretrained in-context learning model for tabular data — against industry-standard baselines. The round-1 paper is **"There's Life in the Old GLM Yet!"**; the current programme's results are below.
+
+## Current results (2026-11)
+
+- **Fine-tuning, Phase 2** — a small lapse gain and two equivalences; one further classification target was stopped on resolution. [Outcome](docs/experiments/pilot2-phase2/FINETUNING_PHASE2_OUTCOME.md)
+- **Frequency and severity** — frequency is a Go, carried by the French portfolio; severity has no task-level claim, with French harm and Spanish inconclusive at the registered rung. [Fair test](docs/experiments/fair-test-freq-sev/freq_sev_fair_test_result.md) · [epoch ladder](docs/experiments/pilot2-phase2/EPOCH_LADDER_RESULT.md)
+- **Against the actuarial baselines** — when the baselines may use all the data, CatBoost wins on every target. [Summary](docs/experiments/fair-test-freq-sev/actuarial_baseline_summary.md)
+- **One table for the paper** — the [fine-tuning results matrix](docs/shared/FINETUNING_RESULTS_MATRIX.md): targets, seeds, rows, arms and verdicts.
 
 ## Quick Start
 
 Build the environment from the lock, and prove it before anything else:
 
 ```bash
-./scripts/bootstrap_dev.sh          # creates .venv from requirements.lock and asserts the pins
+TFM_HARNESS_TOKEN=... ./scripts/bootstrap_dev.sh  # or TFM_HARNESS_PATH=../tfm-harness
 .venv/bin/pytest tests/ -q          # the canonical test command
 ```
+
+The bootstrap also installs the pinned shared evidence kernel
+[`IFoA-ADSWP/tfm-harness`](https://github.com/IFoA-ADSWP/tfm-harness) at tag `v0.1.3` (private
+MIT repo; CI uses the read-only `TFM_HARNESS_TOKEN` secret). The `src/` modules for provenance, capture,
+rescore, metrics and model version are compatibility shims over that package; new records carry
+`provenance.harness`, and new method-axis captures are schema v6 with `harness_version` and
+`harness_commit`.
 
 `requirements.txt` is the loose floor that `requirements.lock` is compiled from — do not install it directly.
 `requirements-legacy.txt` is the v2-era path for `scripts/legacy_finetuning/` only.
@@ -30,7 +44,8 @@ the command, the output tree and the runbook section for each route. Note that t
 `tabpfn-client 0.3.3` — because the published verdicts were measured against the hosted client.
 
 `notebooks/adswp_project/` holds the paper-replication notebooks, which are v2-era; `notebooks/reproducibility/`
-holds the three that reproduce the current numbers without spending credits.
+holds the three that reproduce the current numbers without spending credits. `notebooks/zero_inflation/` holds
+the v3.5 zero-inflation analysis (#159), read from committed CSVs.
 
 ### API key setup
 
@@ -60,6 +75,9 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md) for detailed setup and contribution gui
 │   │   ├── 03_usautoBI_fit.ipynb
 │   │   ├── 04_tabpfn_embedding_workflow.ipynb
 │   │   └── REPLICATION_There_Is_Life_in_the_Old_GLM_Yet.ipynb
+│   │
+│   ├── zero_inflation/             # v3.5 zero-inflation study (#159), reads committed CSVs
+│   │   └── zero_inflation_dispersion.ipynb
 │   │
 │   └── baseline_experiments/       # Head-to-head model comparisons
 │       ├── 01_claims_classification_baseline.ipynb

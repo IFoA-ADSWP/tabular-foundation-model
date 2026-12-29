@@ -123,7 +123,7 @@ The evidence spine of everything above: `experiments/frontier-benchmark/tabpfn_v
 
 Pair each with its evidence CSVs (`scripts/eval/insurance_benchmark_v1/frontier_results_*.csv`, `reframe_frequency_results.csv`). The wiki (`TabPFN-work-scott/.wiki-content/` or live GitHub wiki) is the summary layer: `Findings-Overview.md` (the "so what" page), `Adoption-Guidance.md` (the decision rule — read this before quoting verdicts), `Findings-Report-Index.md`, `Metrics-Explained.md`, `Reproduction-Guide.md`, `Codebase-Overview.md`. When you need the arc without the detail: `docs/MASTER-REPORT-DIGEST.md` (one paragraph per addendum). To run the experiments yourself and see the exact code behind them: `notebooks/reproducibility/` (README first — three notebooks reproducing §14.11, §14.13, §14.14 by calling the canonical scripts).
 
-By the end of this stage: you can explain what changed between §4 and §14.14 and *why*, and name the three most robust results (GLM never dominated; AUC #1 on 6/6 classification; regression stays GBDT).
+By the end of this stage: you can explain what changed between §4 and §14.14 and *why*, and name the three most robust results (GLM never dominated; AUC #1 on 6/6 classification among the nine harness Methods — an exposure-aware GLM edges `norauto`, §19.4; regression stays GBDT).
 
 ## Stage 5 — Skills & reporting workflow (2–3 h)
 
@@ -284,7 +284,7 @@ Exact numbers live in the evidence files listed; these are the conclusions the e
 4. **Fine-tuning is a bounded lever** — works on small data with the right settings, but save/load and regressor stability are real failure modes; the limit study maps the envelope. [evidence: `outputs/current/tables/tabpfn_finetune_trial_results.csv`, `archive/pilot2-phase2/TABPFN_FINE_TUNING_LIMIT_STUDY.md`]
 5. **Imbalance is the dominant regime problem** — PR AUC and focused imbalance pilots exist because rare positives are the norm; log-loss rescoring (`rescore_focused_imbalance_logloss.py`) shows calibration degrades under imbalance and needs watching. [evidence: `focused_imbalance_*.csv`, `experiments/frontier-benchmark/class_imbalance_analysis_summary.md`]
 6. **Frequency reframing (binary/ordinal) is the open question** — the current branch's experiment (§14.14). [evidence: `reframe_frequency_results.csv`, `run_reframe_frequency.py`]
-7. **2026-08 master verdict (the one to know now):** TabPFN is **AUC #1 of 9 methods — and of 14 once tuned baselines are added (§14.13) — on all six classification datasets** (deltas +0.006 to +0.033 over the best GLM; paired-significant on AUC 6/6, PR-AUC 5/6); regression/frequency stays GBDT territory (Poisson deviance at scale: TabPFN ~+33% behind on freMTPL2freq); the **GLM family is never dominated on any frontier**; fine-tuning does not consistently help; reframing counts as classification inverts the frequency verdict. [evidence: master report §14.11–§14.14]
+7. **2026-08 master verdict (the one to know now):** TabPFN is **AUC #1 of 9 methods — and of 14 once tuned baselines are added (§14.13) — on four of the five classification datasets that carry an exposure column** — `coil2000` has none, and on `norauto` an exposure-aware GLM edges it (§19.4; follow-up #695) — (deltas +0.006 to +0.033 over the best GLM; paired-significant on AUC 6/6, PR-AUC 5/6); regression/frequency stays GBDT territory (Poisson deviance at scale: TabPFN ~+33% behind on freMTPL2freq); the **GLM family is never dominated on any frontier**; fine-tuning does not consistently help; reframing counts as classification inverts the frequency verdict. [evidence: master report §14.11–§14.14] *(2026-12-27, inventory #626: this v3 verdict is scoped to the nine harness Methods; `norauto` is not an unqualified AUC win over GLMs (§19.4), and on v3.5 the `ausprivauto0405` calibration exception does not hold (§18), the `norauto`/`bemtl97` LightGBM losses reverse (§19, §20), and the `eudirectlapse` loss is withdrawn (§17.3).)*
 8. **The imbalance lever harms calibration** — `balance_probabilities=True` inflates mean predicted probability ~5× on a 6% base rate (coil2000 log loss 0.4716 vs 0.2008 default). [master report §11]
 
 ---
@@ -316,7 +316,7 @@ The addendum arc (§4 → §14.14) is the scientific-method lesson, one addendum
 | §12 | Why did v1 look lopsided? | Setup artifacts separated from genuine limits; context-ceiling framing later corrected |
 | §13 | Is it size? | 8/9 home-turf wins — size story dead for classification |
 | §14 | Where does TabPFN sit on efficiency? | Frontier: GLM never dominated; TabPFN = 10M-param top-right anchor |
-| §14.11 | Does ranking survive proper metrics? | **Retraction:** ausprivauto0405 "DOMINATED" → calibration tie + suite-best AUC; TabPFN AUC 6/6 |
+| §14.11 | Does ranking survive proper metrics? | **Retraction:** ausprivauto0405 "DOMINATED" → calibration tie + suite-best AUC; TabPFN AUC 6/6 (nine harness Methods; on v3.5 see §18–§20) |
 | §14.13 | Does tuning dethrone it? | No — still #1 of 14; tuned GBDTs regressed vs their own defaults |
 | §14.14 | Can the weak axis be reframed? | Yes — count→classification inverts the frequency verdict |
 

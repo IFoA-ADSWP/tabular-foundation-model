@@ -57,3 +57,5 @@ echo "  cd \"$PATH_OUT\""
 if [ ! -f "$PATH_OUT/.venv/bin/python" ]; then
   echo "  ./scripts/bootstrap_dev.sh   # this tree has no .venv yet (about 1.9 GB)"
 fi
+echo "  when the branch is merged: ./scripts/remove_worktree.sh \"$BRANCH\""
+echo "  (or sweep eligible trees: ./scripts/remove_worktree.sh --stale)"

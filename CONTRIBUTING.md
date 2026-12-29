@@ -23,7 +23,7 @@ Put the issue number in the branch name (`exp/126-null-control`) so GitHub auto-
 
 ### Merge style
 
-Merge commits are allowed (we preserve commit SHAs as evidence anchors), squash is fine for small fixes. Head branches delete automatically on merge.
+Merge commits are allowed (we preserve commit SHAs as evidence anchors), squash is fine for small fixes. Head branches delete automatically on merge. Remote branch deletion does not remove a local worktree or its branch: after merge, remove it with `./scripts/remove_worktree.sh <branch|path>` (or sweep eligible trees with `--stale`).
 
 ## Setup
 
@@ -147,9 +147,12 @@ cp scripts/git-hooks/pre-commit.local "$(git rev-parse --git-common-dir)/hooks/p
 chmod +x "$(git rev-parse --git-common-dir)/hooks/pre-commit.local"
 ```
 
-It runs `ruff`, `evidence` and `citation` only — the checks that can fail from a commit. It
-deliberately does not run `pytest`: 667 tests take about 28 minutes locally (measured 2026-11-06),
-so a local full run is not a gate. CI runs everything.
+It runs `ruff`, `evidence` and `citation` only — the checks that can fail from a commit. The
+evidence check reads the staged index (`EVIDENCE_PENDING=staged`), so unrelated dirty files
+already sitting under `outputs/` or `results/` do not block a commit; manual
+`./scripts/check.sh evidence` still reports worktree drift. It deliberately does not run `pytest`:
+667 tests take about 28 minutes locally (measured 2026-11-06), so a local full run is not a gate.
+CI runs everything.
 
 That exclusion was once justified here by "four of its tests abort sandboxed shells on macOS". It
 was wrong, and the correction belongs where the claim lived: those four `test_pilot2_seed_passthrough`

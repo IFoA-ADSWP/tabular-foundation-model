@@ -9,7 +9,10 @@
 #   --query 'Q'      extra offer search filters
 #   --pick HOW       value | cheapest | fastest      (default: value = dlperf/$)
 #   --max-dph N      hard price ceiling in $/hr      (default 0.60)
-#   --poll-minutes N how long to wait for the box to finish (default 40)
+#   --poll-minutes N how long to wait for the box to finish (default 40); a DURATION, not a poll
+#                    count, and for --fairtest primary the frame estimate refuses a short one
+#   --stall-minutes N release a box that stops working after its first marker (default 15; 0 off)
+#   --boot-minutes N release a box with no bootstrap marker at all (default 30; 0 off)
 #   --estimate-sec-per-seed N
 #                    the per-seed runtime used by the pre-flight check (default 90)
 #   --min-vram N     minimum VRAM in GB              (default 23)
@@ -26,10 +29,14 @@
 #                    (10,000 rows x 30 epochs) and returns its record (#528)
 #   --fairtest MODE  run a fair-test step instead of arms; `gate` runs the resolution gate,
 #                    `primary` runs the registered pair WITH its captures (chunked transfer, #564)
-#                    and returns the per-target MDE summary (#555)
+#                    and returns the per-target MDE summary (#555); `reemit` attaches to a KEPT
+#                    instance (`--instance ID`) and re-sends its captures without re-fitting (#568)
+#   --instance ID    the kept instance `--fairtest reemit` attaches to; ignored elsewhere
 #   --image NAME     override the docker image
 #   --transport T    execute | ssh                   (default: execute)
 #   --keep           do NOT destroy on exit
+#   --keep-fitting   with --fairtest reemit: if the box starts fitting instead of re-emitting,
+#                    leave it running (default: destroy it, so a paid re-fit does not bill on)
 #   --yes            skip the confirmation prompt
 #
 # WHY `execute` AND NOT SSH: this account is in a TEAM context, and Vast
@@ -117,7 +124,11 @@ FAIRTEST="${FAIRTEST:-}"
 IMAGE=""
 TRANSPORT="onstart"
 KEEP=0
+KEEP_FITTING=0
 ASSUME_YES=0
+# The kept instance a `--fairtest reemit` iteration attaches to (#568). Empty for every launch;
+# re-emit creates nothing, so it is the one mode that has no offer and no lease.
+INSTANCE_ARG=""
 # Bounded retry across hosts. Provisioning failures are HOST-specific (one came up
 # with intended_status=stopped; another's image pull never advanced), and the offer
 # ranking is stable -- so without an exclusion list a retry lands on the same broken
@@ -130,6 +141,7 @@ MAX_ATTEMPTS="${MAX_ATTEMPTS:-2}"
 # which the box emits only at the end -- was never shipped. A thirty-seed batch took 46 min
 # against a 40 min ceiling and lost $0.21 and 46 minutes of compute (2026-11-04).
 POLL_MINUTES="${POLL_MINUTES:-40}"
+POLL_MINUTES_GIVEN=0
 POLL_TIMEOUT="${POLL_TIMEOUT:-45}"
 # How many log lines one poll asks for. MEASURED 2026-11-12 on a ~45,000-line log: `--tail 8000`
 # answers in 4 s and `--tail 10000` in 5 s, while 12000, 16000 and the old default 20000 all fail
@@ -177,14 +189,18 @@ while [ $# -gt 0 ]; do
         --seeds)      SEEDS="$2"; SEEDS_GIVEN=1; shift 2 ;;
         --benchmark)  BENCHMARK="$2"; shift 2 ;;
         --fairtest)   FAIRTEST="$2"; shift 2 ;;
+        --instance)   INSTANCE_ARG="$2"; shift 2 ;;
         --image)     IMAGE="$2"; shift 2 ;;
         --transport) TRANSPORT="$2"; shift 2 ;;
         --max-attempts) MAX_ATTEMPTS="$2"; shift 2 ;;
-        --poll-minutes) POLL_MINUTES="$2"; shift 2 ;;
+        --poll-minutes) POLL_MINUTES="$2"; POLL_MINUTES_GIVEN=1; shift 2 ;;
+        --stall-minutes) STALL_MINUTES="$2"; shift 2 ;;
+        --boot-minutes) BOOT_MINUTES="$2"; shift 2 ;;
         --estimate-sec-per-seed) EST_SEC_PER_SEED="$2"; shift 2 ;;
         --keep)      KEEP=1; shift ;;
+        --keep-fitting) KEEP_FITTING=1; shift ;;
         --yes)       ASSUME_YES=1; shift ;;
-        -h|--help)   sed -n '2,31p' "$0"; exit 0 ;;
+        -h|--help)   sed -n '2,36p' "$0"; exit 0 ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
 done
@@ -195,6 +211,37 @@ done
 if [ "$SEEDS_GIVEN" = 1 ] && [ -z "$SEEDS" ]; then
     echo "FATAL: --seeds was given an empty value; give a comma-separated list (e.g. 43,44)." >&2
     exit 2
+fi
+
+# ---- 5a-reemit. `--fairtest reemit`: ask a KEPT instance to send its captures again (#568) ----
+# Not a launch. Nothing is selected, created or leased, so this is delegated before every
+# provisioning check and before the commit guard: the code that runs is the box's own checkout,
+# not this one. `reemit_captures.sh` owns the refusal (it reads the box's EMIT markers first) and
+# the reboot, and it is the only place that needs to know the lifecycle channel.
+if [ "$FAIRTEST" = "reemit" ]; then
+    if [ -z "$INSTANCE_ARG" ]; then
+        echo "FATAL: --fairtest reemit needs --instance ID (the instance the launch kept)." >&2
+        exit 2
+    fi
+    # Frame-owning options describe a launch to fit. `reemit` fits nothing, so they are refused
+    # rather than ignored -- the seam this launcher keeps closing (#450).
+    if [ -n "$EXPERIMENT$ARMS$DATASET$TRAIN_SIZE$TEST_SIZE$BENCHMARK" ]; then
+        echo "FATAL: --fairtest reemit launches nothing; drop --experiment/--arms/--dataset/" >&2
+        echo "       --train-size/--test-size/--benchmark. The box's own launch owns the frame." >&2
+        exit 2
+    fi
+    # Provisioning options are meaningless here (no offer is selected, nothing is created). Say so
+    # rather than silently dropping them; the tests pass --offer-id through the shared helper.
+    [ -n "$OFFER_ID" ] && echo "note: --offer-id is ignored; reemit creates nothing."
+    [ "$TRANSPORT" = "ssh" ] && echo "note: --transport is ignored; reemit reads the container log."
+    REEMIT_ARGS=(--instance "$INSTANCE_ARG" --yes)
+    # Only forward a ceiling the operator chose: the driver sizes its own from the target count,
+    # and the launcher's 40-minute default is a launch ceiling, not a transfer one.
+    [ "${POLL_MINUTES_GIVEN:-0}" -eq 1 ] && REEMIT_ARGS+=(--poll-minutes "$POLL_MINUTES")
+    [ -n "$SEEDS" ] && REEMIT_ARGS+=(--seeds "$SEEDS")
+    [ "$KEEP" -eq 1 ] && REEMIT_ARGS+=(--keep)
+    [ "$KEEP_FITTING" -eq 1 ] && REEMIT_ARGS+=(--keep-fitting)
+    exec bash "$REPO_DIR/scripts/gpu_helpers/reemit_captures.sh" "${REEMIT_ARGS[@]}"
 fi
 
 # The benchmark mode owns the frame: it runs ONE fit of a fixed shape, and a dataset, row cap,
@@ -240,20 +287,48 @@ if [ -n "$FAIRTEST" ]; then
         echo "       Wire the ssh pull to results/ before using it, or drop --transport ssh." >&2
         exit 2
     fi
-    # The ceiling follows the number of targets: one target is ~15 min of fits plus two transfer
-    # passes, not the four-target figure the first version hardcoded and then refused a legitimate
-    # single-target launch with (#570). Counted here rather than read from EXPECT_CAPTURES: this
-    # check runs before the mode block that computes it.
+    # THE FIT COUNT IS THE FRAME (#701). This model used to count `arms x seeds` and call the
+    # result a ceiling. The runner fits `folds x seeds x arms`, and each fit is three estimator
+    # passes (finetune, validation, final inference). Measured 2026-11-21 on severity_french:
+    # 5 folds x 20 seeds x 4 arms = 400 fits took 4 h 26 m on an A100 with 10,000 rows, i.e. about
+    # 40 s per fit -- and the old model predicted 2.2 h for it. Folds default to the runner's 5
+    # because the bootstrap never passes --folds.
     TARGET_COUNT=4
     if [ -n "${TFM_FAIRTEST_TARGETS:-}" ]; then
         TARGET_COUNT=0
         for _target_name in $TFM_FAIRTEST_TARGETS; do TARGET_COUNT=$(( TARGET_COUNT + 1 )); done
     fi
-    REQUIRED_POLL_MINUTES=$(( 15 + 30 * TARGET_COUNT ))
+    ARMS_COUNT=2
+    if [ -n "${TFM_FAIRTEST_ARMS:-}" ]; then
+        ARMS_COUNT=$(( $(printf '%s' "$TFM_FAIRTEST_ARMS" | tr -cd ',' | wc -c) + 1 ))
+    fi
+    SEEDS_COUNT=3
+    if [ -n "${TFM_FAIRTEST_SEEDS:-}" ]; then
+        SEEDS_COUNT=$(( $(printf '%s' "$TFM_FAIRTEST_SEEDS" | tr -cd ',' | wc -c) + 1 ))
+    fi
+    # The runner's default, and the bootstrap never passes --folds: a knob here would change the
+    # estimate and not the run, which is the seam rule this repo keeps closing.
+    FOLDS_COUNT=5
+    FITS=$(( TARGET_COUNT * ARMS_COUNT * SEEDS_COUNT * FOLDS_COUNT ))
+    SEC_PER_FIT="${TFM_SEC_PER_FIT:-45}"
+    FIT_MINUTES=$(( (FITS * SEC_PER_FIT + 59) / 60 ))
+    # The transfer is paced, not bandwidth-bound, so it is counted in CHUNKS. Measured
+    # 2026-11-21: 400 fits produced a 182-chunk capture, i.e. about one chunk per two fits, and
+    # one pass took ~2 h at the shipped pacing. Both passes must land before BOOTSTRAP FINISHED.
+    EXPECTED_CHUNKS=$(( (FITS + 1) / 2 ))
+    TRANSFER_MINUTES="${TFM_TRANSFER_MINUTES:-$(python3 "$REPO_DIR/scripts/gpu_helpers/transfer_minutes.py" \
+        --chunks "$EXPECTED_CHUNKS" --pause "${TFM_CHUNK_PAUSE:-20}" \
+        --repeat "${TFM_CHUNK_REPEAT:-2}" --passes "${TFM_CHUNK_PASSES:-2}")}"
+    REQUIRED_POLL_MINUTES=$(( 15 + FIT_MINUTES + TRANSFER_MINUTES ))
+    echo "  frame: $TARGET_COUNT target(s) x $ARMS_COUNT arm(s) x $SEEDS_COUNT seed(s) x $FOLDS_COUNT fold(s) = $FITS fits"
+    echo "         ~$FIT_MINUTES min of fits (${SEC_PER_FIT}s each) + ~$TRANSFER_MINUTES min of transfer"
     # A raised row budget multiplies the fit time, so the ceiling scales with it: the measured
     # 10,000-row target takes ~15 min of fits, and cost is close to linear in rows (#572).
     if [ -n "${TFM_TRAIN_ROWS:-}" ] && [ "$TFM_TRAIN_ROWS" -gt 10000 ]; then
         REQUIRED_POLL_MINUTES=$(( REQUIRED_POLL_MINUTES + 20 * TARGET_COUNT * (TFM_TRAIN_ROWS / 10000 - 1) ))
+    fi
+    if [ "$FAIRTEST" = "primary" ]; then
+        echo "         -> ceiling $REQUIRED_POLL_MINUTES min (refused below this)"
     fi
     if [ "$FAIRTEST" = "primary" ] && [ "$POLL_MINUTES" -lt "$REQUIRED_POLL_MINUTES" ]; then
         # The ceiling must cover ~60 min of fits plus ~40 min of paced transfer plus cold start.
@@ -352,6 +427,17 @@ T_CREATE=""; T_RUNNING=""; T_END=""
 # `CUDA=` override silently a default.
 GPU_NAME=""; DPH=""; GPU_RAM=""; CPU_RAM="${CPU_RAM:-}"; REL=""; CUDA="${CUDA:-}"
 BOOTSTRAP_RC=""
+# The bootstrap's terminal result (#425): ran / refused / failed and its single-line reason.
+# Carried into the run record (and so the ledger), not only the log.
+RUN_OUTCOME=""
+RUN_OUTCOME_REASON=""
+# Record a launcher-side failure without clobbering a bootstrap/abort reason already set.
+fail_outcome() {
+    if [ -z "$RUN_OUTCOME" ] || [ "$RUN_OUTCOME" = "ran" ]; then
+        RUN_OUTCOME="failed"
+        RUN_OUTCOME_REASON="$1"
+    fi
+}
 # Recorded so a host that successfully pulls this image can be reused: a warm
 # image cache is what separates the pulls that completed from the ones that stalled.
 MACHINE_ID=""; HOST_ID=""
@@ -434,6 +520,22 @@ if [ "$PRIMARY_MODE" = 1 ]; then
     : "${TFM_CHUNK_PAUSE:=20}"
     : "${TFM_CHUNK_REPEAT:=2}"
     : "${TFM_CHUNK_PASSES:=2}"
+    # A chunk is visible for about pause x repeat seconds, and the launcher polls every ~10-15 s.
+    # Measured 2026-11-21: pause 5 / repeat 2 / passes 1 lost 5 of 48 chunks and needed an 8-minute
+    # recovery. The relation is deterministic, so refuse the combination rather than rediscover it
+    # on a rented box. TFM_TRANSPORT_OVERRIDE=1 accepts it deliberately.
+    # A mocked transport has no reader to outrun, so the guard does not apply to it; every real
+    # fair-test launch does have one.
+    if [ -z "${MOCK_OUTPUT_TREE:-}" ] && { [ $(( TFM_CHUNK_PAUSE * TFM_CHUNK_REPEAT )) -lt 20 ] || [ "$TFM_CHUNK_PASSES" -lt 2 ]; }; then
+        if [ "${TFM_TRANSPORT_OVERRIDE:-0}" != "1" ]; then
+            echo "FATAL: chunk pacing too tight — pause ${TFM_CHUNK_PAUSE}s x repeat ${TFM_CHUNK_REPEAT}" >&2
+            echo "       = $(( TFM_CHUNK_PAUSE * TFM_CHUNK_REPEAT ))s visible per chunk (need >= 20s), passes ${TFM_CHUNK_PASSES} (need >= 2)." >&2
+            echo "       measured 2026-11-21: pause 5 / repeat 2 / passes 1 lost 5 of 48 chunks." >&2
+            echo "       set TFM_TRANSPORT_OVERRIDE=1 to launch anyway, deliberately." >&2
+            exit 2
+        fi
+        echo "WARNING: TFM_TRANSPORT_OVERRIDE=1 — launching with tight chunk pacing." >&2
+    fi
     export TFM_CHUNK_LINES TFM_CHUNK_PAUSE TFM_CHUNK_REPEAT TFM_CHUNK_PASSES
 fi
 cleanup_launch_tmp() { [ -n "${LAUNCH_TMP:-}" ] && rm -rf "$LAUNCH_TMP"; }
@@ -452,12 +554,17 @@ record_run() {
     local end="${T_END:-$(date -u +%s)}"
     local wall_s=$(( end - T_CREATE ))
     [ "$wall_s" -lt 0 ] && wall_s=0
+    if [ -z "$RUN_OUTCOME" ]; then
+        RUN_OUTCOME="failed"
+        RUN_OUTCOME_REASON="${ABORT_REASON:-launch ended before the bootstrap ran}"
+    fi
 
     mkdir -p "$OUTDIR"
 
-    python3 - "$REPO_DIR" "$RUN_STAMP" "$wall_s" "$OUTDIR" <<PY
+    python3 - "$REPO_DIR" "$RUN_STAMP" "$wall_s" "$OUTDIR" "$RUN_OUTCOME" "$RUN_OUTCOME_REASON" <<PY
 import csv, json, os, sys
 repo, stamp, wall_s, outdir = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
+outcome, outcome_reason = sys.argv[5], sys.argv[6]
 os.makedirs(outdir, exist_ok=True)
 
 rec = {
@@ -484,6 +591,9 @@ rec = {
     "wall_minutes": round(wall_s / 60.0, 2),
     "est_cost_usd": round(wall_s / 3600.0 * float("$DPH" or 0), 4),
     "bootstrap_rc": "$BOOTSTRAP_RC",
+    "outcome": outcome,
+    "outcome_reason": outcome_reason,
+    "abort_reason": "$ABORT_REASON",
 }
 
 with open(os.path.join(outdir, f"run_{stamp}.json"), "w") as f:
@@ -627,6 +737,17 @@ else
     if python3 -c "import sys; sys.exit(0 if float('$CREDIT_USD') < float('$WARN_CREDIT_USD') else 1)"; then
         echo "WARNING: \$$CREDIT_USD credit is below the \$$WARN_CREDIT_USD warning threshold." >&2
     fi
+    # The floor bounds the balance; nothing compared it to what this launch could SPEND. Measured
+    # 2026-11-22: a gate printed a 582-minute ceiling against $3.70 of credit and started anyway.
+    # Warn with both numbers, so the mismatch is visible before provisioning rather than after.
+    PROJECTED_USD="$(awk -v m="$POLL_MINUTES" -v r="$MAX_DPH" 'BEGIN { printf "%.2f", m / 60 * r }')"
+    if awk -v c="$CREDIT_USD" -v p="$PROJECTED_USD" 'BEGIN { exit !(p > c) }'; then
+        echo "WARNING: this launch cannot be afforded if it runs to its ceiling." >&2
+        echo "         ceiling \$$PROJECTED_USD ($POLL_MINUTES min x \$$MAX_DPH/hr) vs balance \$$CREDIT_USD." >&2
+        echo "         shorten --poll-minutes, lower --max-dph, or top up." >&2
+    else
+        echo "projection: \$$PROJECTED_USD ceiling vs \$$CREDIT_USD balance — affordable"
+    fi
 fi
 
 # Preflight: surface any instance left over from a previous run. A leaked
@@ -645,12 +766,19 @@ for i in insts:
                                                   i.get('gpu_name'), i.get('dph_total')))
 " 2>/dev/null)"
 if [ -n "$LEAKS" ]; then
-    echo "WARNING: 'tabpfn-pilot' instances from an earlier run still exist and are BILLING:" >&2
+    echo "WARNING: 'tabpfn-pilot' instances already exist and are BILLING:" >&2
     echo "$LEAKS" >&2
     echo "         destroy with:  vastai destroy instance <id> -y" >&2
-    printf 'Continue anyway? [y/N] '
-    read -r _leak_reply
-    case "$_leak_reply" in [yY]*) ;; *) echo "aborted"; exit 2 ;; esac
+    # A concurrent launch is the documented case (#423): its siblings carry the same label, and
+    # refusing here made parallel batches impossible without piping 'y' into a prompt whose job is
+    # to catch money leaking. --yes already means "do not ask", so it answers this one too.
+    if [ "$ASSUME_YES" -eq 1 ]; then
+        echo "         --yes: continuing (a concurrent launch is expected to see its siblings)." >&2
+    else
+        printf 'Continue anyway? [y/N] '
+        read -r _leak_reply
+        case "$_leak_reply" in [yY]*) ;; *) echo "aborted"; exit 2 ;; esac
+    fi
 fi
 
 # ---- 2. Select an offer (restricted to usable architectures) ----
@@ -660,6 +788,13 @@ fi
 # non-zero, the trap destroys the instance, and the payload never ships.
 if [ -n "$SEEDS" ]; then
     SEED_COUNT="$(printf '%s' "$SEEDS" | awk -F, '{print NF}')"
+elif [ -n "$EXPERIMENT" ]; then
+    # Omitting --seeds against a declared experiment runs its whole declared range (#450), so
+    # count the declaration, not one seed (#826). A refusal here still costs nothing.
+    SEED_COUNT="$(python3 "$REPO_DIR/scripts/gpu_helpers/declared_seeds.py" "$EXPERIMENT")" || {
+        echo "FATAL: cannot resolve the seed count of declared experiment '$EXPERIMENT'." >&2
+        exit 2
+    }
 else
     SEED_COUNT=1
 fi
@@ -840,9 +975,10 @@ BOOTSTRAP_B64="$(gzip -9c "$REPO_DIR/scripts/gpu_helpers/bootstrap_pilot.sh" | b
     # Only names the box actually honours: `TFM_REQUIRE_CLEAN_TREE` is hard-exported to 1 by the
     # bootstrap, so forwarding it would be a control that cannot move. A dead entry is worse than
     # no entry, because it reads like one.
-    for _passthrough in TFM_EXPECT_CHECKPOINT TFM_DATA_REF TFM_DATA_REPO TFM_WEIGHTS_MANIFEST \
+    for _passthrough in TFM_EXPECT_CHECKPOINT TFM_DATA_REF TFM_DATA_REPO \
                        TFM_CHUNK_LINES TFM_CHUNK_PAUSE TFM_CHUNK_REPEAT TFM_CHUNK_PASSES TFM_TRAIN_ROWS \
-                       TFM_FAIRTEST_TARGETS \
+                       TFM_FAIRTEST_TARGETS TFM_FAIRTEST_ARMS TFM_FAIRTEST_SEEDS \
+                       TABPFN_MODEL_PATH TABPFN_ENV_FILE HF_TOKEN HUGGINGFACE_HUB_TOKEN \
                        TABPFN_PIN SKLEARN_PIN PANDAS_PIN PYARROW_PIN CATBOOST_PIN; do
         if [ -n "${!_passthrough:-}" ]; then
             printf 'export %s=%q\n' "$_passthrough" "${!_passthrough}"
@@ -991,6 +1127,17 @@ if [ "$TRANSPORT" = "ssh" ]; then
         "TABPFN_TOKEN='$TABPFN_TOKEN' EXPERIMENT='$EXPERIMENT' ARMS='$ARMS' DATASET='$DATASET' TRAIN_SIZE='$TRAIN_SIZE' TEST_SIZE='$TEST_SIZE' SEEDS='$SEEDS' BENCHMARK='$BENCHMARK' FAIRTEST='$FAIRTEST' TFM_RUN_STAMP='$RUN_STAMP' bash -s" \
         < "$REPO_DIR/scripts/gpu_helpers/bootstrap_pilot.sh"
     RUN_RC=$?
+    # Over ssh the bootstrap's own exit status is the result (no log channel to parse).
+    if [ "$RUN_RC" -eq 0 ]; then
+        RUN_OUTCOME="ran"
+        RUN_OUTCOME_REASON="ssh exit 0"
+    elif [ "$RUN_RC" -eq 2 ] || [ "$RUN_RC" -eq 3 ]; then
+        RUN_OUTCOME="refused"
+        RUN_OUTCOME_REASON="ssh exit rc=$RUN_RC"
+    else
+        RUN_OUTCOME="failed"
+        RUN_OUTCOME_REASON="ssh exit rc=$RUN_RC"
+    fi
 else
     # The bootstrap already started at container boot via --onstart, so there is
     # nothing to launch here: watch the container log until it reports completion.
@@ -1000,7 +1147,66 @@ else
     EMPTY_STREAK=0
     LAST_ITER=""
     SUSPEND_GAPS=0
-    for i in $(seq 1 $(( POLL_MINUTES * 3 ))); do   # 20s per poll
+    # The ceiling is a DURATION, not a poll count (#701). The loop used to run
+    # `POLL_MINUTES * 3` iterations, and a real iteration takes ~13.5 s (a poll plus its sleep),
+    # so `--poll-minutes 210` ended after 142 minutes. On 2026-11-21 that cut the window while
+    # the fits were still running: the box was kept (correct) and the capture had to be recovered
+    # by re-emit. `TFM_POLL_DEADLINE_SECS` overrides the duration for tests and canaries.
+    POLL_DEADLINE_SECS="${TFM_POLL_DEADLINE_SECS:-$(( POLL_MINUTES * 60 ))}"
+    POLL_SECONDS="${TFM_POLL_SECONDS:-10}"
+    POLL_DEADLINE=$(( $(date -u +%s) + POLL_DEADLINE_SECS ))
+    echo "  ceiling: ${POLL_DEADLINE_SECS}s of wall clock (${POLL_MINUTES} min)"
+    # #433: a box that stops advancing must not bill to the ceiling. Two bounds, because the two
+    # measured failures are different: a clone that hung for 28 minutes before the first marker,
+    # and a run that stalls after it. 0 disables either.
+    STALL_MINUTES="${STALL_MINUTES:-15}"
+    BOOT_MINUTES="${BOOT_MINUTES:-30}"
+    # Seconds, so a test can watch the bound fire without waiting fifteen minutes.
+    STALL_SECONDS="${STALL_SECONDS:-$(( STALL_MINUTES * 60 ))}"
+    BOOT_SECONDS="${BOOT_SECONDS:-$(( BOOT_MINUTES * 60 ))}"
+    STALL_LABEL="${STALL_MINUTES} min"
+    [ "$STALL_SECONDS" -lt 60 ] && STALL_LABEL="${STALL_SECONDS}s"
+    BOOT_LABEL="${BOOT_MINUTES} min"
+    [ "$BOOT_SECONDS" -lt 60 ] && BOOT_LABEL="${BOOT_SECONDS}s"
+    LOG_SIZE=-1
+    STALL_SINCE=""
+    SAW_MARKER=0
+    MARKER_SEEN_AT=""
+    GPU_BUSY=0
+    ABORT_RELEASE=0
+    ABORT_REASON=""
+    # #433: abort on a box that is not working. The release decision is separate from the abort:
+    # a capture already emitted is paid work, and --fairtest reemit can bring it back, so that box
+    # is KEPT. A box with no capture is released, because keeping it buys nothing.
+    stall_abort() {
+        ABORT_REASON="$1"
+        RUN_RC=1
+        fail_outcome "$1"
+        echo "WARNING: $1" >&2
+        if grep -aqE '^########## EMIT |^__ARTIFACTS_INFO__' "$RUN_OUT" 2>/dev/null; then
+            KEEP=1
+            ABORT_RELEASE=0
+            echo "         A capture is on the box (an EMIT/ARTIFACTS marker is in the log), so it is" >&2
+            echo "         KEPT for --fairtest reemit. It BILLS until destroyed." >&2
+        else
+            ABORT_RELEASE=1
+            echo "         No capture had been emitted, so the box is released (#433)." >&2
+        fi
+    }
+    i=0
+    while [ "$(date -u +%s)" -lt "$POLL_DEADLINE" ]; do
+        i=$(( i + 1 ))
+        # The launch's own checkout can disappear mid-run (it did on 2026-11-21 when a worktree
+        # was pruned): every merge then failed with "No such file" for ten minutes while the box
+        # billed. Refuse before the next merge instead of polling on.
+        if [ ! -f "$REPO_DIR/scripts/gpu_helpers/collect_chunks.py" ]; then
+            echo "FATAL: the launch's checkout at $REPO_DIR is gone; it cannot merge or verify the" >&2
+            echo "       payload. The box is released. Re-run from a clone that nothing prunes." >&2
+            ABORT_RELEASE=1
+            RUN_RC=1
+            fail_outcome "the launch's checkout at $REPO_DIR vanished"
+            break
+        fi
         NOW_S="$(date -u +%s)"
         if [ -n "$LAST_ITER" ]; then
             GAP_S=$(( NOW_S - LAST_ITER ))
@@ -1055,6 +1261,45 @@ else
                 echo "  WARNING: log capture empty 3x -- $(printf '%s' "$ERR" | cut -c1-80)" >&2
             fi
         fi
+        # #433: what counts as progress. The runner prints NOTHING while it fits -- measured
+        # 14.7 min per target for the gate's frame and 300 min for the 400-fit one -- so log bytes
+        # alone would call a healthy fit a stall and destroy the box minutes into its first target.
+        # A busy GPU is progress too. Measured 2026-11-21: a hung `git clone` shows neither a new
+        # line nor a busy GPU.
+        NEW_SIZE=$(wc -c < "$RUN_OUT" 2>/dev/null || echo 0)
+        GPU_UTIL="$(vastai show instance "$INSTANCE_ID" --raw 2>/dev/null | python3 -c '
+import json, sys
+try:
+    print(int(float(json.load(sys.stdin).get("gpu_util") or 0)))
+except Exception:
+    print(0)' 2>/dev/null)"
+        case "$GPU_UTIL" in ''|*[!0-9]*) GPU_UTIL=0 ;; esac
+        [ "$GPU_UTIL" -ge 5 ] && GPU_BUSY=1
+        if [ "$NEW_SIZE" != "$LOG_SIZE" ] || [ "$GPU_BUSY" -eq 1 ]; then
+            LOG_SIZE=$NEW_SIZE
+            GPU_BUSY=0
+            STALL_SINCE=""
+        elif [ -z "$STALL_SINCE" ]; then
+            STALL_SINCE=$(date -u +%s)
+        fi
+        grep -aq '^##########' "$RUN_OUT" 2>/dev/null && SAW_MARKER=1
+        if [ "$SAW_MARKER" -eq 1 ] && [ -z "$MARKER_SEEN_AT" ]; then
+            # The stall window starts AT the first marker, as #433 specifies. A quiet bootstrap
+            # before it is the bootstrap bound's business, not the stall bound's.
+            MARKER_SEEN_AT=$(date -u +%s)
+            STALL_SINCE=""
+        fi
+        NOW_S=$(date -u +%s)
+        if [ "$SAW_MARKER" -eq 1 ] && [ "$STALL_SECONDS" -gt 0 ] && [ -n "$STALL_SINCE" ] \
+           && [ $(( NOW_S - STALL_SINCE )) -ge "$STALL_SECONDS" ]; then
+            stall_abort "the box has written nothing and its GPU has been idle for >= ${STALL_LABEL} after its first marker"
+            break
+        fi
+        if [ "$SAW_MARKER" -eq 0 ] && [ "$BOOT_SECONDS" -gt 0 ] \
+           && [ $(( NOW_S - T_RUNNING )) -ge "$BOOT_SECONDS" ]; then
+            stall_abort "no bootstrap marker within ${BOOT_LABEL} of the container starting (a hung clone or image step)"
+            break
+        fi
         if grep -q "BOOTSTRAP FINISHED" $RUN_OUT 2>/dev/null; then
             BOOTSTRAP_DONE=1
             break
@@ -1064,14 +1309,56 @@ else
         [ -n "$PROG" ] && echo "  [$i] $PROG"
         # Shorter than the old 20s because each poll now answers in ~5s: a chunk stays inside an
         # 8,000-line window for about five chunk-blocks, and more polls per window is free.
-        sleep 10
+        sleep "$POLL_SECONDS"
     done
-    if [ "$BOOTSTRAP_DONE" != "1" ]; then
+    if [ "$BOOTSTRAP_DONE" = "1" ]; then
+        # The terminal result is the only thing that says what happened (#425). Missing,
+        # unrecognised, or non-zero is a failure -- fail closed rather than trusting the poll.
+        RESULT_LINE="$(grep -a '^########## BOOTSTRAP RESULT ' "$RUN_OUT" 2>/dev/null | tail -1)"
+        RESULT_COUNT="$(grep -ac '^########## BOOTSTRAP RESULT ' "$RUN_OUT" 2>/dev/null || true)"
+        if [ "${RESULT_COUNT:-0}" -gt 1 ]; then
+            RUN_RC=1
+            RUN_OUTCOME="failed"
+            RUN_OUTCOME_REASON="multiple terminal result markers in the log (fail closed)"
+            echo "REFUSING: multiple bootstrap result markers in the log (fail closed)." >&2
+        elif [ -z "$RESULT_LINE" ]; then
+            RUN_RC=1
+            RUN_OUTCOME="failed"
+            RUN_OUTCOME_REASON="no terminal result marker in the log (fail closed)"
+            echo "REFUSING: the box reported BOOTSTRAP FINISHED with no terminal result marker." >&2
+        elif printf '%s\n' "$RESULT_LINE" | grep -Eq '^########## BOOTSTRAP RESULT outcome=(ran|refused|failed) rc=[0-9][0-9]* reason=.* ##########$'; then
+            RESULT_OUTCOME="$(printf '%s\n' "$RESULT_LINE" | sed -E 's/^########## BOOTSTRAP RESULT outcome=([a-z]+) rc=.*$/\1/')"
+            RESULT_RC="$(printf '%s\n' "$RESULT_LINE" | sed -E 's/^.* rc=([0-9]+) reason=.*$/\1/')"
+            RESULT_REASON="$(printf '%s\n' "$RESULT_LINE" | sed -E 's/^.* reason=(.*) ##########$/\1/')"
+            if [ "$RESULT_OUTCOME" = "ran" ] && [ "$RESULT_RC" = "0" ]; then
+                RUN_OUTCOME="ran"
+                RUN_OUTCOME_REASON="$RESULT_REASON"
+                echo "bootstrap outcome: ran (rc=0)"
+            else
+                RUN_RC=1
+                if [ "$RESULT_OUTCOME" = "ran" ]; then
+                    RUN_OUTCOME="failed"
+                    RUN_OUTCOME_REASON="result claimed ran but rc=${RESULT_RC}: ${RESULT_REASON}"
+                else
+                    RUN_OUTCOME="$RESULT_OUTCOME"
+                    RUN_OUTCOME_REASON="$RESULT_REASON"
+                fi
+                echo "REFUSING: bootstrap reported outcome=${RESULT_OUTCOME} rc=${RESULT_RC}: ${RESULT_REASON}" >&2
+            fi
+        else
+            RUN_RC=1
+            RUN_OUTCOME="failed"
+            RUN_OUTCOME_REASON="unrecognised terminal result marker: $RESULT_LINE"
+            echo "REFUSING: unrecognised bootstrap result marker (fail closed): $RESULT_LINE" >&2
+        fi
+    fi
+    if [ "$BOOTSTRAP_DONE" != "1" ] && [ "$ABORT_RELEASE" -ne 1 ]; then
         echo "WARNING: bootstrap did not report BOOTSTRAP FINISHED within ${POLL_MINUTES} min." >&2
         echo "         The instance is about to be destroyed and the box ships its payload only on" >&2
         echo "         completion, so this batch's compute is being discarded. Re-run with fewer" >&2
         echo "         seeds, or --poll-minutes N above the measured runtime." >&2
         RUN_RC=1
+        fail_outcome "bootstrap did not report BOOTSTRAP FINISHED within ${POLL_MINUTES} min"
     fi
     if [ "$PRIMARY_MODE" = 1 ]; then
         # A capture arrives in chunks because no single window can hold it. Assemble here; a
@@ -1090,6 +1377,7 @@ else
             cp -R "$CHUNKS_DIR" "$OUTDIR/runs/$RUN_STAMP/chunks" 2>/dev/null || true
             : > "$ARTIFACTS_RAW"
             RUN_RC=1
+            fail_outcome "capture payload incomplete"
         fi
     fi
     echo "--- log tail ---"
@@ -1186,12 +1474,21 @@ case "$ART_RC" in
        RUN_RC=1 ;;
     *) echo "WARNING: artifact verification exited $ART_RC" >&2 ;;
 esac
+if [ "$ART_RC" -ge 5 ] && [ "$ART_RC" -le 8 ]; then
+    fail_outcome "artifact verification refused (rc=$ART_RC)"
+fi
 # A fair-test capture is an hour of paid fits, so a refused transfer keeps the instance rather
 # than destroying the evidence with the fault (#564).
-if [ "$PRIMARY_MODE" = 1 ] && [ "$ART_RC" -ne 0 ]; then
+if [ "$PRIMARY_MODE" = 1 ] && [ "$ART_RC" -ne 0 ] && [ "$ABORT_RELEASE" -ne 1 ]; then
     KEEP=1
     echo "KEEPING the instance ($INSTANCE_ID): the fits are still on the box, and the transfer" >&2
     echo "can be retried with --keep and a bigger --poll-minutes. It BILLS until destroyed." >&2
+fi
+if [ "$ABORT_RELEASE" -eq 1 ] && [ "$KEEP" -eq 1 ]; then
+    echo "--keep: NOT destroying $INSTANCE_ID despite the abort; it BILLS until destroyed." >&2
+elif [ "$ABORT_RELEASE" -eq 1 ]; then
+    echo "RELEASING the instance ($INSTANCE_ID): this launch was aborted for lack of progress and" >&2
+    echo "no capture had been emitted. See #433." >&2
 fi
 # A benchmark or fair-test launch exists to return its payload, so EVERY non-zero verification
 # outcome means the run produced nothing usable -- including an incomplete payload (4) and a
@@ -1200,6 +1497,7 @@ fi
 if { [ -n "$BENCHMARK" ] || [ -n "$FAIRTEST" ]; } && [ "$ART_RC" -ne 0 ]; then
     echo "REFUSING: the $([ -n "$BENCHMARK" ] && echo benchmark || echo fair-test) payload did not arrive intact (rc=$ART_RC)." >&2
     RUN_RC=1
+    fail_outcome "payload did not arrive intact (rc=$ART_RC)"
 fi
 
 echo

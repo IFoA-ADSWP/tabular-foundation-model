@@ -163,6 +163,8 @@ The master report (`docs/experiments/frontier-benchmark/tabpfn_vs_gbdt_baselines
 
 **Master report finding (§14.2–§14.10):** TabPFN is on the frontier for 7 of 12 datasets (log-loss axis), off it 5× at scale. The 5 off-frontier datasets are: ausprivauto0405, eudirectlapse, norauto, bemtl97, freMTPL2freq.
 
+*(2026-12-27, inventory #626: this breadth-study motivation used the published v3 frontier, including the `eudirectlapse` loss at §14.10; that loss did not reproduce in the frontier harness (§17.3), and `ausprivauto0405`'s calibration exception does not hold on v3.5 (§18). The historical design is unchanged.)*
+
 **Extension:** Focus fine-tuning on the 5 off-frontier datasets — where there's room to improve. For the 7 datasets already on the frontier, fine-tuning may not help (already optimal).
 
 **Refined Q0:** Fine-tune on ausprivauto0405, eudirectlapse, norauto, bemtl97, freMTPL2freq. Does it push any onto the frontier?
