@@ -117,7 +117,15 @@ run_evidence() {
       pending="$(git status --porcelain --untracked-files=no -- "${EVIDENCE_TREES[@]}")"
       ;;
     staged)
-      pending="$(git diff --cached --name-status -- "${EVIDENCE_TREES[@]}")"
+      # Mid-merge (#548): staged-versus-HEAD is mostly the merge itself — everything
+      # the incoming branch added sits staged against the pre-merge HEAD. Diffing the
+      # index against MERGE_HEAD instead leaves only staged content that differs from
+      # the incoming tree, which is a genuine local change and still drift.
+      if git rev-parse -q --verify MERGE_HEAD >/dev/null 2>&1; then
+        pending="$(git diff --cached --name-status MERGE_HEAD -- "${EVIDENCE_TREES[@]}")"
+      else
+        pending="$(git diff --cached --name-status -- "${EVIDENCE_TREES[@]}")"
+      fi
       ;;
     *)
       echo "check.sh: unknown EVIDENCE_PENDING='${EVIDENCE_PENDING:-}' (expected worktree or staged)" >&2

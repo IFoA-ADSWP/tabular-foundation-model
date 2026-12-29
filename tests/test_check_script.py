@@ -335,6 +335,95 @@ def test_evidence_allows_a_deliberate_change_when_named(tmp_path):
     assert result.returncode == 0, result.stdout + result.stderr
 
 
+HOOK = Path(__file__).resolve().parents[1] / "scripts" / "git-hooks" / "pre-commit.local"
+
+
+def test_hook_skips_a_check_the_stale_branchs_check_sh_does_not_know(tmp_path):
+    """#548: exit 2 (usage) from the branch's own check.sh is a skip, named, not a refusal."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    scripts = repo / "scripts"
+    scripts.mkdir()
+    # A stale check.sh: ruff and evidence exist, citation does not (exit 2, usage).
+    stale = scripts / "check.sh"
+    stale.write_text(
+        '#!/bin/sh\ncase "${1:-}" in\n'
+        "  ruff|evidence) exit 0 ;;\n"
+        '  *) echo "usage: check.sh [ruff|evidence]" >&2; exit 2 ;;\n'
+        "esac\n"
+    )
+    stale.chmod(stale.stat().st_mode | stat.S_IEXEC)
+
+    def git(*args):
+        return subprocess.run(
+            ["git", "-C", str(repo), *args], capture_output=True, text=True, check=True
+        )
+
+    git("init", "-q", "-b", "main")
+    git("config", "user.email", "test@example.com")
+    git("config", "user.name", "test")
+    (repo / "file.txt").write_text("base\n")
+    git("add", "-A")
+    git("commit", "-q", "-m", "base")
+    hook = repo / ".git" / "hooks" / "pre-commit"
+    shutil.copy(HOOK, hook)
+    hook.chmod(hook.stat().st_mode | stat.S_IEXEC)
+    (repo / "file.txt").write_text("unrelated change\n")
+    git("add", "file.txt")
+    result = subprocess.run(
+        ["git", "-C", str(repo), "commit", "-m", "unrelated"],
+        capture_output=True,
+        text=True,
+        env=dict(os.environ),
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "skipped 'citation'" in result.stdout + result.stderr
+
+
+def _merging_repo(tmp_path):
+    """A feature branch mid-merge of origin/main, which added an outputs/ file (#548)."""
+    repo, git = evidence_repo(tmp_path)
+    git("checkout", "-q", "main")
+    (repo / "outputs" / "meta.json").write_text('{"merged": true}\n')
+    git("add", "-A")
+    git("commit", "-q", "-m", "main adds evidence")
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+    git("checkout", "-q", "feature")
+    git("merge", "--no-commit", "origin/main")
+    return repo, git
+
+
+def test_evidence_staged_ignores_the_merge_itself(tmp_path):
+    repo, _git = _merging_repo(tmp_path)
+    result = run(
+        ["evidence"],
+        path=str(toolchain(tmp_path)),
+        cwd=repo,
+        extra_env={
+            "EVIDENCE_BASE": "origin/main",
+            "EVIDENCE_PENDING": "staged",
+        },
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "unchanged" in result.stdout
+
+
+def test_evidence_staged_still_refuses_a_genuine_change_mid_merge(tmp_path):
+    repo, git = _merging_repo(tmp_path)
+    (repo / "outputs" / "meta.json").write_text('{"tampered": true}\n')
+    git("add", "outputs/meta.json")
+    result = run(
+        ["evidence"],
+        path=str(toolchain(tmp_path)),
+        cwd=repo,
+        extra_env={
+            "EVIDENCE_BASE": "origin/main",
+            "EVIDENCE_PENDING": "staged",
+        },
+    )
+    assert result.returncode == 1, result.stdout + result.stderr
+
+
 def test_evidence_reports_a_missing_base_as_a_failure(tmp_path):
     repo, _ = evidence_repo(tmp_path)
     result = run(
