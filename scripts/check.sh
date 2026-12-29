@@ -22,14 +22,37 @@ if [ -z "$root" ]; then
 fi
 cd "$root" || exit 2
 
-# Resolve tools from the repository's own environment first (#636). AGENTS.md names
-# `.venv/bin/pytest` as the canonical test command, so the gate must use that
-# environment rather than whatever PATH the caller happened to have. Without this,
-# `env PATH=/usr/bin:/bin ./scripts/check.sh ruff` reports a missing tool while
-# `.venv/bin/ruff` sits right there, and the pre-commit hook refuses a clean commit.
+# Resolve tools from the repository's own environment (#636) without shadowing
+# an explicitly supplied caller PATH (#780). AGENTS.md names `.venv/bin/pytest`
+# as the canonical test command, so `env PATH=/usr/bin:/bin ./scripts/check.sh
+# ruff` must find `.venv/bin/ruff`, and the system python3 (which lacks the
+# lock's packages) must not win over the venv interpreter. But #747's plain
+# prepend shadowed the fake-tool shims tests/test_check_script.py puts on PATH
+# and made `check.sh pytest` recurse. Order instead: caller entries that are
+# not standard system directories (shims, user dirs) > `.venv/bin` > system
+# directories. A caller shim still wins; a bare system PATH still finds the venv.
 if [ -x "$root/.venv/bin/python3" ]; then
-  PATH="$root/.venv/bin:$PATH"
+  _venv_bin="$root/.venv/bin"
+  _caller_path="" _system_path=""
+  _old_ifs="$IFS"; IFS=:
+  for _entry in $PATH; do
+    case "$_entry" in
+      "$_venv_bin"|"") ;;
+      /usr/bin|/bin|/usr/sbin|/sbin|/usr/local/bin|/usr/local/sbin)
+        _system_path="${_system_path:+$_system_path:}$_entry" ;;
+      *)
+        _caller_path="${_caller_path:+$_caller_path:}$_entry" ;;
+    esac
+  done
+  IFS="$_old_ifs"; unset _old_ifs _entry
+  if [ -n "$_caller_path" ]; then
+    PATH="$_caller_path:$_venv_bin"
+  else
+    PATH="$_venv_bin"
+  fi
+  [ -n "$_system_path" ] && PATH="$PATH:$_system_path"
   export PATH
+  unset _venv_bin _caller_path _system_path
 fi
 
 # Deliberately pinned, and cited rather than silent. The GPU helpers carry four
@@ -47,13 +70,13 @@ need() { # need <binary> <install hint>
 }
 
 run_ruff() {
-  need ruff "pip install ruff"
+  need ruff "run ./scripts/bootstrap_dev.sh to create .venv, or install ruff on PATH"
   echo "== ruff"
   ruff check scripts/ src/ tests/
 }
 
 run_pytest() {
-  need pytest "pip install pytest"
+  need pytest "run ./scripts/bootstrap_dev.sh to create .venv, or install pytest on PATH"
   echo "== pytest"
   pytest tests/ -q
 }
@@ -126,7 +149,7 @@ run_evidence() {
 # git-ignored run trees. A plan cites a file as history; a document that says a run writes
 # outputs/<dir>/manifest.json describes a shape. Neither is a promise the tree can keep.
 run_doclinks() {
-  need python3 "install Python 3, or use the interpreter that runs pytest"
+  need python3 "run ./scripts/bootstrap_dev.sh to create .venv, or install Python 3 on PATH"
   echo "== doclinks (references in docs/, citations skipped)"
   python3 scripts/check_doc_links.py --dir docs --dir .opencode
 }
@@ -134,19 +157,19 @@ run_doclinks() {
 # Every report in the three tiers must say what it is: current, historical, proposed.
 # Without that, a reader cannot tell the design as built from a plan since overtaken.
 run_docstatus() {
-  need python3 "install Python 3, or use the interpreter that runs pytest"
+  need python3 "run ./scripts/bootstrap_dev.sh to create .venv, or install Python 3 on PATH"
   echo "== docstatus (every report states what it is)"
   python3 scripts/check_doc_status.py
 }
 
 run_citation() {
-  need python3 "install Python 3, or use the interpreter that runs pytest"
+  need python3 "run ./scripts/bootstrap_dev.sh to create .venv, or install Python 3 on PATH"
   echo "== citation (every cited run has a capture)"
   python3 scripts/check_citations.py --root .
 }
 
 run_verdict() {
-  need python3 "install Python 3, or use the interpreter that runs pytest"
+  need python3 "run ./scripts/bootstrap_dev.sh to create .venv, or install Python 3 on PATH"
   echo "== verdict (the null band matches the committed analysis)"
   # The band the decision log cites is 0.010; the tool must still produce it from the anchor.
   python3 scripts/analyses/verdict.py --run results/20261031T021845Z --reps 1000 --expect-band 0.010

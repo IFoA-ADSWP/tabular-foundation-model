@@ -48,6 +48,7 @@ Newest first, by ticket number where the filename carries one.
 | [`708-checks.md`](708-checks.md) | the three mechanical checks: version, chunk pacing, affordance (#708) |
 | [`703-reemit-join.md`](703-reemit-join.md) | a re-emit joins an emission already in progress (#703) |
 | [`636-548-gate-resolution.md`](636-548-gate-resolution.md) | the gate resolves its own tools and tolerates a stale branch (#636, #548) |
+| [`780-check-sh-venv-path.md`](780-check-sh-venv-path.md) | check.sh orders PATH caller > .venv > system so caller shims win (#780) |
 | [`655-version-panel.md`](655-version-panel.md) | one figure, one model version; the Version panel term (#655) |
 | [`data-licences.md`](data-licences.md) | dataset licences and provenance, with the gaps named (#716) |
 | [`739-finetuning-matrix.md`](739-finetuning-matrix.md) | the paper-facing fine-tuning results matrix (#739) |
